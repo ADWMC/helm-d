@@ -6,8 +6,8 @@ import type { Context } from '@deepseek-ai/cordis'
 import { firstReference, matchRoute } from './router.js'
 import { readSealedReference } from './sealed-refs.js'
 import { packageRoot, assertWithinRoot } from './seam.js'
-import { latestEventText, sessionEvents, USER_MESSAGE } from './session-log.js'
-import { agentSessionId, registerAssemblyListener } from './prompt-assembly.js'
+import { openUserTurn, sessionEvents } from './session-log.js'
+import { agentSessionId, literalSection, registerAssemblyListener } from './prompt-assembly.js'
 import { hasLoadedPath } from './advisory.js'
 
 const root = resolve(packageRoot(), 'references')
@@ -31,14 +31,10 @@ export function registerReferencePreview(ctx: Context): void {
       const id = agentSessionId(context)
       if (!id) return assembled
       const events = sessionEvents(context.agent, 'reference-preview')
-      // No automatic preview for general conversation: only recognized task hints.
-      if (events.at(-1) && (events.at(-1) as { type?: string }).type !== USER_MESSAGE) return assembled
-      const hint = latestEventText(events, USER_MESSAGE) ?? ''
-      if (!/apk|安卓|android|elf|\.so\b|\bpe\b|\.exe\b|壳|packer|upx|vmp|逆向|reverse|脱壳|样本|二进制|\bjar\b|forge|fabric|frida|hook|插桩/i.test(hint)) return assembled
-      if (hasLoadedPath(id, firstReference(hint))) return assembled
-      const text = referencePreview(hint)
-      if (!text) return assembled
-      return { ...assembled, sections: [...(assembled.sections ?? []).filter((s: any) => s?.name !== 'helmd:reference-preview'), { name: 'helmd:reference-preview', text }] }
+      const hint = openUserTurn(events)?.text ?? ''
+      const relevant = /apk|安卓|android|elf|\.so\b|\bpe\b|\.exe\b|壳|packer|upx|vmp|逆向|reverse|脱壳|样本|二进制|\bjar\b|forge|fabric|frida|hook|插桩/i.test(hint)
+      const text = relevant && !hasLoadedPath(id, firstReference(hint)) ? referencePreview(hint) : undefined
+      return literalSection(assembled, 'helmd:reference-preview', 1000200, text)
     },
   })
 }

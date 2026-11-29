@@ -15,14 +15,14 @@
 
 | 层 | 谁写入 | 内容 |
 |----|--------|------|
-| Profile | `dsh plugin add` / `update.ps1` | 49 个工具（router 4 + 案件生命周期 6 + 领域 23 + Team 5 + Toolbox 1 + Recon 5 + PoC 1 + OOB 3 + Mining 1）、bootstrap 收窄、运行时钩子层（tool-wash / persist / advisory / llm-stream）、references、scripts、工作台 UI |
+| Profile | `dsh plugin add` / `update.ps1` | 14 个编排工具（路由/知识 4 + Case 生命周期/假设 8 + toolbox 2）、bootstrap 收窄、运行时钩子层、封印参考资料与工作台 UI |
 | Preset | 随包分发 `preset.generated.patch.yml`（宿主经 `dsh.bundle.patch` 读取） | 一行 `@deepseek-ai/dsh-agent-preset` 组合：luna persona、激活词 `helmd`、宿主全套工具行 + `@adwmc/helm-d/agent` |
 
 **单一事实源表**
 
 | 数据 | 唯一编辑点 | 自动流向 |
 |------|-----------|---------|
-| persona 文本 | `packages/helmd/presets/persona.txt` | repack 经 `scripts/gen-preset.mjs` 注入 → `packages/helmd/preset.generated.patch.yml`（生成物）→ tgz |
+| persona 文本 | `packages/helmd/presets/profiles/ds4.1f.md` | `build-profiles.mjs` → `profiles.dat` → 运行时 section；`persona.txt` 仅做 preset sanity，不是运行时文本源 |
 | preset 平台行 | 宿主内置 `standard` | `gen-preset.mjs` 读取宿主 `standard.patch.yml`（npm 全局/PATH 的 `<dsh>/node_modules/@deepseek-ai/dsh-web-app/presets/`，或桌面版 `resources/app.asar` 内的 `dsh/node_modules/…`，见「受支持宿主区间」），保留宿主全部行，只替换 persona 行内容、改写组合行头（`preset-helmd` / `id: helmd` / `order` / `description` 取自 `packages/helmd/presets/preset.yml`）、末尾追加 `@adwmc/helm-d/agent` 行。安装/更新脚本在目标机再次生成（bundle 内 `scripts/gen-preset.mjs` 走 `--out`），生成失败才保留 tgz 快照 |
 | 工具代码 | `packages/helmd/src/*.ts` | `pnpm build` → dist |
 | 依赖 cohort | `pnpm-workspace.yaml` `overrides`（编译期全家 + cordis + schemastery；与目标宿主同代，当前 `0.2.1-rc.2` / cordis `4.0.4` / schemastery `3.18.4`） | `pnpm install` → `pnpm-lock.yaml` + node_modules；`pnpm peers check` 必须无问题（跨 cohort peer = 迁移未完成）。宿主真实形状由 `pnpm test:checks` 的 host-seam 那几份直接跑在装机宿主包上把关，编译期 cohort 落后不会伪装成绿。钉宿主时留意 launcher 的 `^0.2.0-rc.N` 会让嵌套宿主包上浮一档，`dsh --version` 只反映 launcher。0.2 起 peer 必须按元组分段、每段带该元组最低预发布比较子（当前 `>=0.1.5-rc.1 <0.2.0-0 || >=0.2.0-rc.1 <0.2.1-0 || >=0.2.1-alpha.1 <0.2.2-0 || >=0.2.2-alpha.2 <0.2.3-0`）——plain node-semver 只有比较子与版本同 [major,minor,patch] 元组且带预发布时才准入预发布，宽范围会漏掉整个 0.2.1/0.2.2 预发布线；`dsh-code-runtime` 已改名为 `dsh-ptc-runtime` |
@@ -36,10 +36,10 @@
 ### 1.1 宿主兼容样本（`0.2.0-rc.1` – `0.2.2-rc.5` 全部已发布版本，另含 `0.2.3-alpha.1/.2`）
 
 - **事实源**：`scripts/checks/fixtures/dsh-host-manifest.json`——21 个宿主样本逐一记录兄弟包钉版（dsh-web-app / dsh-settings / dsh-tools 与宿主锁步）、cordis/schemastery 的 pin 与 floor/resolved、`standard` 内容哈希与 fixture、前端 token 契约 fixture。新增宿主版本：追加 host 条目及其 fixture，检查无需改。fixture 取法：`standard` = 该版 `@deepseek-ai/dsh-web-app` 的 `presets/standard.patch.yml`（按 LF 文本 sha256 命名）；token 契约 = 该版 `dsh-web-frontend` 的 `dist/assets/*.css` 与 `dsh-client-ui-theme` 的 `lib/client.js` 里提取的 `--dsw-*: value` 去重排序，`tokens.sha256` 记的是这些源文本的哈希。
-- **验证深度（如实）**：peer 准入（两种 semver 语义）、preset 生成与跨宿主自愈（9 份唯一 standard）、UI token（7 份唯一契约）经样本回归；新版宿主真实冷启动未验证，不能把旧编译期 API 测试当作新版 API 实测。
+- **验证深度（如实）**：peer 准入（两种 semver 语义）、preset 生成与跨宿主自愈（9 份唯一 standard）、UI token（7 份唯一契约）经样本回归；v0.7.1 在 Node 26.13.1 / dsh 0.2.3-alpha.2 上验证真实提示词/工具服务及发布包隔离安装、冷启动、核心工具执行，健康接口 HTTP 200 / OK。其他样本未逐一冷启动，真实模型任务未验证。
 - **编译期 cohort 保持 `0.2.1-rc.2`**：区间内插件 API 面（`defineTool` / cordis `Context` / schemastery）跨代稳定，编译期与运行时解耦；cohort 只影响类型与 lockfile，不构成运行时兼容面。
 - **桌面版（Electron）**：宿主树打包在 `resources/app.asar` 的 `dsh/node_modules/…` 内（asarUnpack 只解原生模块），npm/PATH 探测看不到。`locateHostStandard()` 先探桌面安装根：宿主自身可执行文件旁（`<dirname(process.execPath)>/resources/app.asar`，`ELECTRON_RUN_AS_NODE` 下 `process.execPath` 仍是打包后的 exe）与 Electron 的 `process.resourcesPath/app.asar` 优先，其后才是 `%LOCALAPPDATA%\Programs\DeepSeek Harness\resources\app.asar` 等默认根与 bundled CLI 所在 PATH 条目上溯三级；命中后以 `archive!entry` 形式返回并由零依赖 asar 读取器读取；`DSH_DESKTOP_APP_ASAR` 可显式钉一个归档。失败不抛，按未定位处理。自定义安装根（如 `D:\…`）靠自锚定即可命中，不需要手工 pin。
-- **新区间边界**：`0.2.3-alpha.3`、`0.2.3-rc.1` / `0.3.0` 起仍显式排除；alpha.2 要求宿主 Node `^24.22.3 || >=26.13.1`。新标准从发布包取得并校验 hash，独立桌面 asar 快照仍固定在 0.2.2-rc.5；新区间真实冷启动未验证。
+- **新区间边界**：`0.2.3-alpha.3`、`0.2.3-rc.1` / `0.3.0` 起仍显式排除；alpha.2 要求宿主 Node `^24.22.3 || >=26.13.1`。新标准从发布包取得并校验 hash，独立桌面 asar 快照仍固定在 0.2.2-rc.5；alpha.2 的冷启动实测不代表区间外兼容。
 
 ## 2. 发布流程（checklist 式）
 
@@ -48,7 +48,9 @@
 git status --porcelain            # 必须干净
 
 # 0.5 检查（必须在封包前跑：build-sealed 会把 dist 移进 .real，检查只认明文 dist）
-pnpm test:checks                  # 当前基线 42 PASS；任何 SKIP 单独记录
+pnpm build
+pnpm typecheck
+pnpm test:checks                  # 当前检查集 43 项；任何 SKIP 单独记录
 
 # 1. bump 版本号（唯一位置）
 node -e "const fs=require('fs');const p='packages/helmd/package.json';const pkg=JSON.parse(fs.readFileSync(p,'utf8'));pkg.version='X.Y.Z';fs.writeFileSync(p,JSON.stringify(pkg,null,2)+'\n')"
@@ -56,7 +58,7 @@ node -e "const fs=require('fs');const p='packages/helmd/package.json';const pkg=
 # 2. 打包（自动同步 preset 源）
 .\scripts\repack.ps1              # 输出 adwmc-helm-d-X.Y.Z.tgz + helm-d.tgz + helmd.tgz 别名
 
-# 3. 本地验证安装（见 §5 坑位表——同版本会被 pnpm 跳过！）
+# 3. 隔离验证安装（在新建 DSH_HOME 中执行，不改操作者的 web profile；同版本会被 pnpm 跳过，见 §5）
 dsh plugin --profile web add "<绝对路径>\dist-tgz\helmd.tgz"
 
 # 4. tag + push
@@ -82,6 +84,8 @@ Invoke-WebRequest -Method Head "https://github.com/ADWMC/helm-d/releases/downloa
 
 > ⚠️ **安装/更新文档一律用版本化 URL**（`.../releases/download/vX.Y.Z/...`）。`latest/download/*` 只用于旧链接/手工下载，**不要写进 profile 依赖或 lockfile**：滚动资产会让 pnpm 的 sha512 失配（Issue #5，`ERR_PNPM_TARBALL_INTEGRITY`）。
 
+> v0.7.1 新增 `host-prompt-contract`：在安装的新宿主真实服务上检查 section 的 order/字面文本/显式撤回、inbox 输入时机、工具筛选的会话边界与卸载恢复。没有新版宿主时会 SKIP；不能用旧式假 assembly 的绿灯代替。运行细节见 [开发指南](docs/development.md#宿主运行时契约)。
+
 > ⚠️ **历史事故**：v0.1.6 创建时漏传了 installer 三件套。v0.5.1fix 的 release 实际只有 3 个 tgz，没有 installer。
 >
 > ⚠️ **资产事故记录（2026-11-06 审计核验，均未回滚，属已知问题）**：
@@ -96,7 +100,7 @@ Invoke-WebRequest -Method Head "https://github.com/ADWMC/helm-d/releases/downloa
 
 ## 3. 改人格 / preset 的流程
 
-1. **只编辑 `packages/helmd/presets/persona.txt`**（人格文本单源）。`presets/preset.yml` 只提供 `order` / `description` 两个 picker 可见字段（0.1.7 起被改写进组合行的 `config`）。**不要手改 `preset.generated.patch.yml`**——它是生成物
+1. **运行时人格编辑 `packages/helmd/presets/profiles/ds4.1f.md`**，overlay 编辑同目录对应档位；`persona.txt` 仅做 preset sanity。`presets/preset.yml` 提供 picker 字段。**不要手改 `preset.generated.patch.yml`**——它是生成物
 2. `.\scripts\repack.ps1`（自动执行 gen-preset 生成 `packages/helmd/preset.generated.patch.yml`）
 3. 本机生效：重启 dsh 即可——preset 随包组合，没有部署目录要抄。现役 profile 若是指向 `packages/helmd` 的开发符号链接，repack 完就是最新；商店/压缩包安装的用户跑一次
    ```powershell
@@ -105,7 +109,7 @@ Invoke-WebRequest -Method Head "https://github.com/ADWMC/helm-d/releases/downloa
    （它只在包内重生成 `preset.generated.patch.yml`，不写 `~/.dsh` 任何位置）
 4. 重启会话选 `helmd` preset 验证（见 §8 护栏断言）
 
-> 单源规则：persona.txt 一处编辑，其余全部自动派生。若发现第三份 persona 文本，即为 bug。
+> 单源规则：运行时正文以 profiles 为准，`persona.txt` 不承担运行时注入。
 >
 > 宿主升级后必须重跑一次 repack（或 `node scripts\gen-preset.mjs && node scripts\gen-preset.mjs --check`），否则生成物还停留在旧宿主形状。`gen-preset --check` 非 0 时**按状态区分**：
 > - **`HOST UPGRADED`**（生成物头部指纹 `# gen-preset: host=<sha256>` 与现宿主 standard 不一致）＝宿主 dsh 已升级，平台行过期，重新生成/重装即可；

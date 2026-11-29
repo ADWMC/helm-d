@@ -11,6 +11,22 @@
 
 ## [Unreleased]
 
+## [0.7.1] — 2026-11-29（fix：宿主提示词契约与会话状态修复）
+
+### 修复
+
+- 动态 Case、参考预览、建议区块统一提供有限数值 `order` 与 `interpolate: false`：修复新版宿主追加 `system/message` 时因 `order: undefined` 触发的 JSON 序列化错误；Case 目标和文档中的 `{{...}}` 保持字面文本，不再触发未知模板变量。
+- Case 解绑、预览失效及建议到期时显式清空对应区块，适配新版宿主保留已接纳区块的行为；建议不再重复写进 persona。
+- 首轮工具筛选接入新版宿主实际的 `tools.resolve` 结果，保留旧版 assembly 路径；共享服务包装按 Cordis 原始实例注册和清理，隔离会话、保留子代理完整目录，并在最后一个插件实例卸载时恢复宿主方法。
+- 按真实 inbox 消费记录识别尚待回复的用户输入，不再依赖日志末尾恰为 `user/message`；运行时上下文快照及取消的队列输入不触发新任务提示。
+- 删除无生产者、仅以工具调用代替成功结果的五种旧 advisory proof 分支；文档阅读继续使用成功阅读回执。
+
+### 验证与边界
+
+- 新增 `host-prompt-contract`，通过本机 dsh `0.2.3-alpha.2` 的真实提示词组装、接纳更新、`Session.append` 与工具解析服务验证以上契约；仅替换投影存储，不调用模型。修正档位切换检查的宿主服务初始化方式。
+- 检查集 42 → 43，工具数仍为 14。编译期 cohort 保持 `0.2.1-rc.2`；固定宿主样本覆盖不等于所有版本均已冷启动。真实模型端到端任务未验证。
+- `pnpm build` / `pnpm typecheck` 通过，`pnpm test:checks` 为 43 PASS；`repack.ps1` 与 `verify-pack --require-sealed` 通过（12 文件、109 个封印 payload 文件）。Node 26.13.1 / dsh 0.2.3-alpha.2 下隔离安装发布包并冷启动，helmd preset、首轮 4 工具、`route_task` / `read_reference` 实际执行与动态组装通过，健康接口 HTTP 200 / OK；未发起模型请求。
+
 ## [0.7.0] — 2026-11-24（工具清洗、双域自主与新版 DSH 兼容）
 
 ### 升级前必读

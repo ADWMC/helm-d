@@ -82,7 +82,7 @@ await report.check('the assembly listener injects the section only for the bound
   const bound = await assemble({}, { agent: { id: 'sess-A' } }, async () => ({ sections: [] }))
   assert.ok(bound.sections.some((s) => s.name === 'helm-d:case' && s.text.includes(info.name)))
   const other = await assemble({}, { agent: { id: 'sess-B' } }, async () => ({ sections: [] }))
-  assert.ok(!other.sections.some((s) => s.name === 'helm-d:case'))
+  assert.equal(other.sections.find((s) => s.name === 'helm-d:case')?.text, '')
 })
 
 await report.check('closing/unbinding removes the persisted binding', () => {

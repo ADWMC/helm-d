@@ -87,7 +87,7 @@ try {
     assert.match(first.sections[0]?.text ?? '', /参考预览/)
     events.push({ type: 'assistant/message', data: { message: { content: 'working' } } })
     const later = await assemble()
-    assert.equal(later.sections.length, 0, 'old user text must not be injected in unrelated assemblies')
+    assert.equal(later.sections.find(s => s.name === 'helmd:reference-preview')?.text, '', 'old preview must be explicitly withdrawn')
   })
 } finally {
   rmSync(dir, { recursive: true, force: true })

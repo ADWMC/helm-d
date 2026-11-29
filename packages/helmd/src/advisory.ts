@@ -19,12 +19,7 @@ export type AdvisoryTier = 'mandatory' | 'recommended' | 'hint'
 /** The objectively observable behaviour that counts as "acted on it". */
 export type Proof =
   | { kind: 'tool_called'; tools: string[]; argIncludes?: string }
-  | { kind: 'finding_recorded' }
-  | { kind: 'case_opened' }
-  | { kind: 'evidence_saved' }
-  | { kind: 'reference_read'; pathIncludes?: string }
   | { kind: 'reference_loaded'; path?: string }
-  | { kind: 'mode_set' }
   /** Adopted when NO marker appears in the assistant replies inside the window. */
   | { kind: 'reply_avoids'; markers: string[] }
   /** Adopted when at least one marker appears in the assistant replies inside the window. */
@@ -202,19 +197,8 @@ function proven(proof: Proof | undefined, calls: ToolCall[], after: readonly unk
     case 'tool_called':
       return calls.some((c) => proof.tools.includes(c.name)
         && (proof.argIncludes === undefined || c.args.includes(proof.argIncludes)))
-    case 'finding_recorded':
-      return calls.some((c) => c.name === 'record_finding')
-    case 'case_opened':
-      return calls.some((c) => c.name === 'begin_case')
-    case 'evidence_saved':
-      return calls.some((c) => c.name === 'save_evidence')
-    case 'reference_read':
-      return calls.some((c) => c.name === 'read_reference'
-        && (proof.pathIncludes === undefined || c.args.includes(proof.pathIncludes)))
     case 'reference_loaded':
       return false // evaluated from successful tool-result receipts in reckonAdvisories
-    case 'mode_set':
-      return calls.some((c) => c.name === 'analysis_mode')
     case 'reply_avoids': {
       const text = eventTexts(after, ASSISTANT_MESSAGE)
       return text.length > 0 && !proof.markers.some((m) => text.includes(m))

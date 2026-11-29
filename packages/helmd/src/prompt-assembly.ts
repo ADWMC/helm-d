@@ -24,11 +24,32 @@ export interface AssembleContextLike {
 
 /** The assembled-prompt fields helm-d reads or replaces; every other field passes through. */
 export interface AssemblyLike {
-  sections?: unknown[]
+  sections?: AssembledSectionLike[]
   tools?: Array<{ name?: string }>
   contexts?: unknown[]
   variables?: Record<string, unknown>
   [key: string]: unknown
+}
+
+export interface AssembledSectionLike {
+  name: string
+  order: number
+  text: string
+  interpolate?: boolean
+  replacement?: string
+  retire?: boolean
+  complete?: boolean
+}
+
+/** Empty text explicitly withdraws previously admitted instructions on newer hosts. */
+export function literalSection(assembly: AssemblyLike, name: string, order: number, text = ''): AssemblyLike {
+  return {
+    ...assembly,
+    sections: [
+      ...(assembly.sections ?? []).filter(section => section.name !== name),
+      { name, order, text, interpolate: false },
+    ],
+  }
 }
 
 /**

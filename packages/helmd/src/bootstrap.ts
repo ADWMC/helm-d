@@ -21,6 +21,46 @@ const PROMOTE_EVENTS: Record<PromoteMode, string[]> = {
   either: [TOOL_CALL, ASSISTANT_MESSAGE],
 }
 
+interface ToolSelection {
+  view(scope: unknown): ReadonlyMap<string, unknown>
+  dispose(): void
+}
+interface Resolver {
+  resolve(context: { agent: AgentLike }): Promise<ToolSelection>
+}
+type SelectionFilter = (context: { agent: AgentLike }, selection: ToolSelection) => ToolSelection
+const resolvers = new WeakMap<Resolver, { original: Resolver['resolve']; wrapped: Resolver['resolve']; filters: Set<SelectionFilter> }>()
+
+/** One shared wrapper with removable listeners avoids stacking stale wrappers as
+ * agent-scoped plugin instances are loaded and disposed in different orders. */
+function filterResolvedTools(target: Resolver, filter: SelectionFilter): () => void {
+  // Cordis exposes a new traced facade at each use site. Mutating the facade
+  // writes to its shadow, so normalize to the shared service before wrapping.
+  target = (target as Resolver & { [key: symbol]: Resolver })[Symbol.for('cordis.original')] ?? target
+  let entry = resolvers.get(target)
+  if (!entry) {
+    const original = target.resolve
+    const filters = new Set<SelectionFilter>()
+    const wrapped: Resolver['resolve'] = async function (this: Resolver, context) {
+      let selected = await original.call(this, context)
+      for (const apply of filters) selected = apply(context, selected)
+      return selected
+    }
+    entry = { original, wrapped, filters }
+    resolvers.set(target, entry)
+    target.resolve = wrapped
+  }
+  entry.filters.add(filter)
+  const registration = entry
+  return () => {
+    registration.filters.delete(filter)
+    if (registration.filters.size === 0 && target.resolve === registration.wrapped) {
+      target.resolve = registration.original
+      resolvers.delete(target)
+    }
+  }
+}
+
 function stringList(value: unknown, field: string): string[] {
   if (
     !Array.isArray(value)
@@ -99,11 +139,35 @@ export function applyBootstrapFilter(ctx: Context, config: BootstrapConfig = {})
     }
   }
 
+  const ownedAgents = new WeakSet<AgentLike>()
+  const host = ctx as unknown as {
+    tools?: Resolver
+    on(name: string, callback: (payload: { agent?: AgentLike }) => void): void
+  }
+  host.on('agent/created', ({ agent }) => { if (agent) ownedAgents.add(agent) })
+  const resolver = host.tools
+  if (typeof resolver?.resolve === 'function') {
+    const cleanup = filterResolvedTools(resolver, ({ agent }, selection) => {
+      if (!ownedAgents.has(agent) || isPromoted(agent)) return selection
+      const visible = selection.view(agent)
+      const selected = applyBootstrap({ tools: [...visible.keys()].map(name => ({ name })) })
+      const allowed = new Set(selected.tools?.map(tool => tool.name))
+      return Object.freeze({
+        ...selection,
+        view: (scope: unknown) => new Map([...selection.view(scope)].filter(([name]) => allowed.has(name))),
+      })
+    })
+    host.on('dispose', cleanup)
+  }
+
   registerAssemblyListener(ctx, {
+    before(context) {
+      if (context.agent) ownedAgents.add(context.agent)
+    },
     // Downstream errors propagate untouched; only this filter's own logic is guarded.
     after(assembled, context) {
       try {
-        if (isPromoted(context.agent)) return assembled
+        if (isPromoted(context.agent) || !Array.isArray(assembled.tools)) return assembled
         return applyBootstrap(assembled)
       } catch (error) {
         const message = error instanceof Error ? error.message : String(error)

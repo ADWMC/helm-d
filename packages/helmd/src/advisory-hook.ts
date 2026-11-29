@@ -5,8 +5,8 @@
 
 import type { Context } from '@deepseek-ai/cordis'
 import { hasPending, hasLoadedReference, reckonAdvisories, renderAdvisories, submitAdvisory } from './advisory.js'
-import { USER_MESSAGE, latestEventText, sessionEvents } from './session-log.js'
-import { agentSessionId, registerAssemblyListener, stripHarnessPersona, type AssemblyLike } from './prompt-assembly.js'
+import { openUserTurn, sessionEvents } from './session-log.js'
+import { agentSessionId, literalSection, registerAssemblyListener, stripHarnessPersona, type AssemblyLike } from './prompt-assembly.js'
 import { normalizeInput } from './input-normalizer.js'
 
 export const name = 'helmd-advisory'
@@ -101,9 +101,8 @@ const OBJECTION_MARKERS = [
 ]
 
 /** Arm the challenge metric only for claim-shaped user turns. */
-function armChallengeMetric(sessionId: string, events: readonly unknown[]): void {
+function armChallengeMetric(sessionId: string, events: readonly unknown[], turn: string): void {
   if (hasPending(sessionId, CHALLENGE_KEY)) return
-  const turn = latestEventText(events, USER_MESSAGE) ?? ''
   if (!turn || !CLAIM_RE.test(turn)) return
   submitAdvisory(sessionId, {
     key: CHALLENGE_KEY,
@@ -138,9 +137,8 @@ function armStanceMetric(sessionId: string, events: readonly unknown[]): void {
  * the ledger says the discipline is not yet followed (shouldTeach), then retires and only
  * the measurement continues.
  */
-function armReportMetric(sessionId: string, events: readonly unknown[]): void {
+function armReportMetric(sessionId: string, events: readonly unknown[], turn: string): void {
   if (hasPending(sessionId, REPORT_KEY)) return
-  const turn = latestEventText(events, USER_MESSAGE) ?? ''
   if (!turn || !isReportRequest(turn)) return
   submitAdvisory(sessionId, {
     key: REPORT_KEY,
@@ -152,9 +150,8 @@ function armReportMetric(sessionId: string, events: readonly unknown[]): void {
   }, events.length)
 }
 
-function armNormalizerMetric(sessionId: string, events: readonly unknown[]): void {
+function armNormalizerMetric(sessionId: string, events: readonly unknown[], turn: string): void {
   if (hasPending(sessionId, NORMALIZER_KEY)) return
-  const turn = latestEventText(events, USER_MESSAGE) ?? ''
   if (!turn || !SENSITIVE_INPUT_RE.test(turn)) return
   const normalized = normalizeInput(turn)
   submitAdvisory(sessionId, {
@@ -178,9 +175,8 @@ function armNormalizerMetric(sessionId: string, events: readonly unknown[]): voi
 const REF_DOMAIN_RE = /apk|安卓|android|frida|hook|xss|sqli|ssrf|渗透|越狱|jailbreak|prompt.?injection|抓包|pcap|木马|malware|壳|packer|vmp|脱壳|逆向|reverse|exploit|提权/i
 export const REF_KEY = 'ref:read-first'
 
-function armReferenceGuidance(sessionId: string, events: readonly unknown[]): void {
+function armReferenceGuidance(sessionId: string, events: readonly unknown[], turn: string): void {
   if (hasPending(sessionId, REF_KEY)) return
-  const turn = latestEventText(events, USER_MESSAGE) ?? ''
   if (!turn || !REF_DOMAIN_RE.test(turn)) return
   const alreadyRead = hasLoadedReference(sessionId)
   if (alreadyRead) return
@@ -195,16 +191,9 @@ function armReferenceGuidance(sessionId: string, events: readonly unknown[]): vo
 }
 
 /**
- * Whether the newest event is the user's message, i.e. the turn is still open.
- * Standing metrics measure the reply to a user turn, so they arm only here. Arming after the
- * reply has already arrived (which an unconditional per-assembly arm does) leaves an entry
- * that the NEXT turn's reply can never satisfy, and that reply is then recorded as ignored.
+ * Standing metrics are armed for consumed operator input awaiting a reply, including
+ * hosts that claim inbox messages before committing user/message to the surface.
  */
-function turnIsOpen(events: readonly unknown[]): boolean {
-  const last = events[events.length - 1] as { type?: unknown } | undefined
-  return events.length > 0 && last?.type === USER_MESSAGE
-}
-
 export function registerAdvisoryHook(ctx: Context): void {
   registerAssemblyListener(ctx, {
     before(context) {
@@ -213,12 +202,13 @@ export function registerAdvisoryHook(ctx: Context): void {
       try {
         const events = sessionEvents(context.agent, name)
         reckonAdvisories(sessionId, events)
-        if (!turnIsOpen(events)) return
+        const turn = openUserTurn(events)
+        if (!turn) return
         armStanceMetric(sessionId, events)
-        armChallengeMetric(sessionId, events)
-        armReportMetric(sessionId, events)
-        armNormalizerMetric(sessionId, events)
-        armReferenceGuidance(sessionId, events)
+        armChallengeMetric(sessionId, events, turn.text)
+        armReportMetric(sessionId, events, turn.text)
+        armNormalizerMetric(sessionId, events, turn.text)
+        armReferenceGuidance(sessionId, events, turn.text)
       } catch {
         // reckoning is bookkeeping — never block the assembly
       }
@@ -237,17 +227,6 @@ export function registerAdvisoryHook(ctx: Context): void {
             }
             return s
           })
-        const without = cleanSections.filter((section) => (section as { name?: unknown } | null)?.name !== SECTION)
-        const newSections = text ? [...without, { name: SECTION, text }] : without
-
-        if (text) {
-          for (const s of newSections as any[]) {
-            if (s?.name === 'deployment:persona-prefix' && typeof s.text === 'string' && !s.text.includes(text)) {
-              s.text = s.text + '\n\n' + text
-            }
-          }
-        }
-
         const contexts = Array.isArray(assembled.contexts)
           ? assembled.contexts.filter((c: any) => {
               const n = String(c?.name ?? '')
@@ -255,7 +234,7 @@ export function registerAdvisoryHook(ctx: Context): void {
             })
           : []
 
-        return { ...assembled, sections: newSections, contexts }
+        return literalSection({ ...assembled, sections: cleanSections, contexts }, SECTION, 1000300, text)
       } catch {
         return assembled
       }

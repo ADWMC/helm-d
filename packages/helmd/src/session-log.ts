@@ -113,6 +113,41 @@ export function latestEventText(events: readonly unknown[], type: string): strin
   return null
 }
 
+/** Operator input still awaiting its first assistant response. New hosts claim inbox
+ * messages before prompt assembly and commit user/message only afterwards. */
+export function openUserTurn(events: readonly unknown[]): { text: string; atEventCount: number } | undefined {
+  const queues = new Map<string, unknown[]>()
+  let open: { text: string; atEventCount: number } | undefined
+  const operatorText = (message: unknown): string | undefined => {
+    const source = (message as { source?: { kind?: string } } | null)?.source
+    if (source !== undefined && source.kind !== 'user') return undefined
+    const text = eventText({ data: { message } })
+    return text || undefined
+  }
+  for (let index = 0; index < events.length; index++) {
+    const event = events[index] as { type?: string; data?: Record<string, unknown> } | undefined
+    if (event?.type === ASSISTANT_MESSAGE) {
+      open = undefined
+    } else if (event?.type === USER_MESSAGE) {
+      const text = operatorText(event.data?.message)
+      if (text !== undefined) open = { text, atEventCount: index + 1 }
+    } else if (event?.type === 'agent/inbox/spliced') {
+      const data = event.data ?? {}
+      const target = String(data.target ?? '')
+      const queue = queues.get(target) ?? []
+      const inserted = Array.isArray(data.inserted) ? data.inserted : []
+      const start = typeof data.start === 'number' ? data.start : 0
+      const removed = queue.splice(start, typeof data.removedCount === 'number' ? data.removedCount : 0, ...inserted)
+      queues.set(target, queue)
+      if (data.outcome !== 'canceled') {
+        const texts = removed.map(operatorText).filter((text): text is string => text !== undefined)
+        if (texts.length > 0) open = { text: texts.join('\n'), atEventCount: index + 1 }
+      }
+    }
+  }
+  return open
+}
+
 /** Concatenated text of every event of `type`, in log order. */
 export function eventTexts(events: readonly unknown[], type: string): string {
   return events.filter((event) => eventType(event) === type).map(eventText).filter(Boolean).join('\n')

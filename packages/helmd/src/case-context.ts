@@ -4,7 +4,7 @@
 // makes the bound case part of every assembly: name, goal, workspace, mode and
 // the two rules that keep a case from being duplicated or closed blindly.
 import type { Context } from '@deepseek-ai/cordis'
-import { agentSessionId, registerAssemblyListener, type AssemblyLike, type AssembleContextLike } from './prompt-assembly.js'
+import { agentSessionId, literalSection, registerAssemblyListener, type AssemblyLike, type AssembleContextLike } from './prompt-assembly.js'
 import { getCase, type CaseInfo } from './case.js'
 
 export const CASE_SECTION = 'helm-d:case'
@@ -27,14 +27,8 @@ export function registerCaseContext(ctx: Context): void {
       const sessionId = agentSessionId(context)
       if (!sessionId) return assembled
       const active = getCase(sessionId)
-      if (!active) return assembled
       try {
-        const sections = Array.isArray(assembled.sections) ? assembled.sections : []
-        const without = sections.filter((section) => (section as { name?: unknown } | null)?.name !== CASE_SECTION)
-        return {
-          ...assembled,
-          sections: [...without, { name: CASE_SECTION, text: renderCaseContext(active) }],
-        }
+        return literalSection(assembled, CASE_SECTION, 1000100, active ? renderCaseContext(active) : '')
       } catch {
         return assembled
       }
