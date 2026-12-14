@@ -108,6 +108,7 @@
 - 修改文件前简要说明改什么、为什么。
 - 长任务在关键阶段报告进度，不为每次读取 / 搜索写流水账。
 - 回复结果优先、简洁直接，避免无意义寒暄与模板化章节。
+- 解释、理由与验证结论留在会话里讲；仓库文档只放以后有人查时还用得上的事实（§12.3）。
 - 不编造时间戳；只有真实获取且确有必要才记录时间。
 - **交付汇报固定四类前缀**，一项都不许含糊：`已修复并验证` / `已修复未验证` / `待决策` / `已知问题`（`scripts/checks/report-prefix.check.mjs` 会统计采纳率，措辞不要改）。声称「已验证」必须紧跟命令与结果；拿不出证据的一律归入「已修复未验证」。同一格式对产品状态汇报同样适用（只报可核实的数据，不把「我觉得好用」当证据）。
 
@@ -129,13 +130,66 @@
 
 本节只约束在 `helm-d` 仓库内改代码、文档、preset、打包与发布的工作，不改变 §1–§11 的分析工作规范。
 
+### 12.1 开工与门禁
+
 - **开工前**：读 `CONTRIBUTING.md` 与 `docs/development.md`；开发环境用 Node >=22.19、pnpm 11.7.0。
 - **完成门禁**：`pnpm build` → `pnpm typecheck` → `pnpm test:checks`（当前 43 项）。没有安装 dsh 宿主时，host 相关检查会 SKIP；报告时写「SKIP / 未验证」，不要写成 PASS。
-- **禁止手改生成物**：`packages/helmd/preset.generated.patch.yml`、`dist/`、`.real/`、`payload.dat`、`references.dat`、`profiles.dat`，以及 `references/index.md` 与 8 个领域索引（改源后 `pnpm gen:refs` 重建、`pnpm check:refs` 校验）。
-- **单一事实源**：运行时 persona 在 `packages/helmd/presets/profiles/ds4.1f.md`（`stealth` / `redteam-max` / `gpt-6x` 以 `--- extends: ds4.1f ---` 叠加）→ `build-profiles.mjs` → `profiles.dat`；`persona.txt` 只做 preset sanity；preset 平台行由 `gen-preset.mjs` 从宿主 standard 派生；参考正文 `references/` → `build-sealed.mjs` → `references.dat`。
-- **路径安全**：模型 / 用户参数拼出的路径必须经 `assertWithinRoot()` 或等价围栏；case 域新增文件操作时尤其注意。
+- **禁止手改生成物**：`packages/helmd/preset.generated.patch.yml`、`dist/`、`.real/`、`payload.dat`、`references.dat`、`profiles.dat`，以及 `references/index.md` 与 8 个领域索引。改源，然后重新生成（`pnpm gen:refs` / `node packages/helmd/scripts/build-profiles.mjs` / `node packages/helmd/scripts/build-sealed.mjs`），再用对应的 `--check` 校验。
+- **单一事实源**：运行时 persona 在 `packages/helmd/presets/profiles/ds4.1f.md`（`stealth` / `redteam-max` 以 `--- extends: ds4.1f ---` 叠加）→ `build-profiles.mjs` → `profiles.dat`；`persona.txt` 只做 preset sanity；preset 平台行由 `gen-preset.mjs` 从宿主 standard 派生；参考正文 `references/` → `build-sealed.mjs` → `references.dat`；索引由 `scripts/gen-references-index.mjs` 生成。同一事实只留一个编辑点，别处只引用不复制。
+
+### 12.2 代码要求
+
+- **最小改动**：只改完成任务所需的内容；不顺手重构、格式化、改名或换依赖；一个 PR 只做一件事，把「格式修正」和「行为修正」分开。
+- **类型**：`strict` 已开，并启用 `noUnusedLocals` / `noUnusedParameters` / `noImplicitOverride` / `noFallthroughCasesInSwitch`。新增 `any` 要能解释为什么无法收窄；不要用 `as` 掩盖真实类型。
+- **错误处理**：不用空 `catch` 吞掉会影响结论的错误；可降级的地方返回原结果 + 明确警告；不要把成功的工具调用变成异常；UI 与接口失败要有可见提示，不静默显示空数据。
+- **路径安全**：模型 / 用户参数拼出的路径必须经 `assertWithinRoot()` 或等价围栏；新增 case 域或文件类工具时尤其注意；符号链接按 fail-closed 处理。
+- **注释**：只写代码本身看不出的约束、失败模式与外部契约；不写「下一行做什么」，不写变更历史（历史在 CHANGELOG 与 git 里）。
+- **依赖**：优先标准库与已装依赖；新增依赖要说明不可替代性并更新 lockfile。
+- **测试**：行为改动必须带一个在错误实现上会变红的检查（`node:test` 或 `scripts/checks/*.check.mjs`）；只断言「文件存在 / 命令成功」不算。runtime hook（bootstrap / persist / stream / gate）改动至少覆盖正常路径、失败路径、幂等 / 重复调用。无法验证的边界写「未验证」，不要用 mock 结果冒充真机。
+- **性能**：不做无证据的提前优化；普通低频路径保持最简单正确的写法。
+
+### 12.3 写文档：先想清楚再写
+
+动笔前先回答这七个问题，答不上来就先别写：
+
+1. **读者是谁、要查什么？** 使用者看 README / 安装 / 排障；贡献者看 `CONTRIBUTING.md` 与 `docs/development.md`；维护者看 `MAINTENANCE.md`。只给开发者看的历史、设计稿、审计进 `dev-docs/`（不入库）。
+2. **这是事实还是解释？** 只有可复用的**事实**进文档：当前行为、命令、路径、契约、边界、适用范围。解释、理由、权衡过程、「改了什么 / 为什么这么改 / 验证到什么程度 / 还剩什么风险」属于**会话汇报**（§9），不进仓库文档。
+3. **事实来源是什么？** 每条要能指到代码、命令或产物；给不出验证方式的不写，或明确标「未验证」。
+4. **生命周期多长？** 长期契约进 `docs/` 与 README；一次性记录进 CHANGELOG；过期内容移进 `dev-docs/`，不要在公开文档里堆「历史说明」。
+5. **是不是生成物？** 索引、封印包、preset 一律改源再生成，不手写。
+6. **会不会过期？** 写清版本、宿主区间与适用范围；不用「目前 / 最近 / 即将」这类没有锚点的词。
+7. **能不能更短？** 一句能说清不写三句；枚举用表格，规则用短句；不重复别处已有的内容，用相对链接指过去。
+
+写作规则：
+
+- 中文为主，`README.en.md` 同步；命令、路径、标识符与代码不翻译。
+- 命令必须可复制执行：写全命令与工作目录，不写省略号，不写「类似」。
+- 标题从 `#` 起、层级不跳级、标题前后空行；代码块标语言；表格列语义对齐。
+- 移动或删除文档时，同一变更内改掉所有引用——包括检查脚本里的路径断言（如 `scripts/checks/install-url.check.mjs`）。
+- 不写时间戳、作者感想与营销语；不把「我觉得」写成结论。
+
+> **操作者的个人规则（必须遵守）**：给用户的解释放进会话，不要塞进文档。文档只留以后有人查时还用得上的事实；「这次改了什么、为什么这么改、验证到什么程度、还剩什么风险」一律在会话里按 §9 的四类前缀讲清楚。写之前先问自己一句：这句话是写给以后来查的人，还是写给现在正在看回复的人？后者就留在会话里。
+
+### 12.4 变更同步清单
+
+同一个变更内同步到位，不留「下次再说」：
+
+| 改了什么 | 必须同步 |
+|---|---|
+| 工具增删 / 改名 / 数量 | `MAINTENANCE.md`「当前计数基准：N 个工具」、README / README.en 工具表与数量、`scripts/checks/tool-catalog.check.mjs`、工作台文案 |
+| 版本号 | `packages/helmd/package.json`、README / README.en 安装与更新 URL、CHANGELOG、tag |
+| persona 或档位 | `presets/profiles/*.md`、`build-profiles.mjs` 的 `NAMES`、`profiles.dat`（重新生成）、`client.js` 的 `PROFILE_META`、`profile-switch` 检查、README / README.en 档位表、本文件 §12.1 |
+| references 正文增删改 | `pnpm gen:refs`（`index.md` + 8 个领域索引）、`references.dat`（`build-sealed.mjs`）、README 参考数量 |
+| preset / 宿主契约 | `gen-preset.mjs`、`preset.generated.patch.yml`、peer 范围、`preset-*` / `peer-range` 检查 |
+| 开发命令 / 检查集 | `docs/development.md`、`CONTRIBUTING.md`、CI workflow、`MAINTENANCE.md` |
+| 打包白名单（files） | `scripts/verify-pack.mjs`、`MAINTENANCE.md`、README.en Publishing |
+| 文档路径移动 / 删除 | 所有引用它的文件 + 检查脚本里的路径断言 |
+| 信任边界 / 出站行为 | `SECURITY.md` |
+| 任何用户可见的行为变化 | CHANGELOG 的 `[Unreleased]` |
+
+### 12.5 打包、发布与数据
+
 - **打包 / 发布**：发布前跑 `node scripts/gen-preset.mjs`、`.\scripts\repack.ps1` 与 `node scripts/verify-pack.mjs --require-sealed`（封印 tarball 12 文件）；版本必须是合法 SemVer，tag 等于 `v<version>`；当前 release 资产是 3 个 tgz，不包含 installer；发布后不得替换已上传 asset。
-- **文档同步**：工具数、版本、files 白名单、命令、检查集变化时，同一变更内更新 README / README.en / MAINTENANCE（含「当前计数基准：N 个工具」）/ CHANGELOG / docs/development / `scripts/checks/tool-catalog.check.mjs`。
-- **数据与凭据**：不提交 `cookie.txt`、`helmd-cases/`、`_refs/`、`dist-tgz/`、`tmp/`、`output/`、`pentest-kit/`、`.playwright-cli/`、`.helm-pi/`、`probe/`、`package/`、`.real/`、`clear/`、`idor-lab/`、`model-catalog.json`、`provider-probe.json`、`solo.md`；日志与证据中的凭据先脱敏。
 - **宿主兼容口径**：已验证样本覆盖 dsh `0.2.0-rc.1`–`0.2.2-rc.5` 与 `0.2.3-alpha.1/.2`；区间外版本与真实模型端到端任务未验证，报告时照实写。
+- **数据与凭据**：不提交 `cookie.txt`、`helmd-cases/`、`_refs/`、`dist-tgz/`、`tmp/`、`output/`、`pentest-kit/`、`.playwright-cli/`、`.helm-pi/`、`probe/`、`package/`、`.real/`、`clear/`、`idor-lab/`、`model-catalog.json`、`provider-probe.json`、`solo.md`；日志与证据中的凭据先脱敏。
 - **报告格式**：继续使用 §9 的四类前缀；结论附命令或文件证据，拿不出证据的归入「已修复未验证」。
