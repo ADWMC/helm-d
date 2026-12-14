@@ -22,4 +22,4 @@ Status: 发现问题 (version gate confirmed); core-function pass UNVERIFIED / u
 
 ## Upstream uncertainty for maintainer
 
-0.3 moves tools to a Native/PTC registry, changes session-prompt assembly, and changes session status. Reconcile `ctx.tools.register`, the prompt-section service, `Session.create`/append in the checks, and `ToolsService.resolve` against 0.3 before claiming support. Also decide whether helm-d's security-analysis persona overlaps with any 0.3 built-in capability; user instruction is to keep the plugin and flag the overlap as uncertain.
+0.3 moves tools to a Native/PTC registry, changes session-prompt assembly, and changes session status. Reconcile `ctx.tools.register`, the prompt-section service, `Session.create`/append in the checks, and `ToolsService.resolve` against 0.3 before claiming support.
