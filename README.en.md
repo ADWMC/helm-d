@@ -231,7 +231,6 @@ Replace `v0.7.1` with the target Release tag; do not use `releases/latest/downlo
 - [Changelog](CHANGELOG.md)
 - [Case study: BoosterX .NET license bypass](docs/case-studies/boosterx-dotnet-license-bypass.md)
 - [Eight-task evaluation report](docs/reports/FINAL-REPORT-v9.md)
-- [Master plan: professional RE + pentest chains](docs/design/MASTER-PLAN-PRO-RE-PENTEST.md)
 
 ## Community and support
 

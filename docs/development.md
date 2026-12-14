@@ -1,7 +1,7 @@
 # 开发指南（helm-d）
 
 > 面向在 `ADWMC/helm-d` 仓库内改代码、改 preset、打发布包的人。
-> 贡献流程见 [CONTRIBUTING.md](../CONTRIBUTING.md)；安全边界见 [SECURITY.md](../SECURITY.md)；总方案见 [design/MASTER-PLAN-PRO-RE-PENTEST.md](design/MASTER-PLAN-PRO-RE-PENTEST.md)。
+> 贡献流程见 [CONTRIBUTING.md](../CONTRIBUTING.md)；安全边界见 [SECURITY.md](../SECURITY.md)；总方案见本地归档 `dev-docs/design/MASTER-PLAN-PRO-RE-PENTEST.md`（开发者文档，不入库）。
 
 ## 环境
 

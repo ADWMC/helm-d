@@ -4,7 +4,7 @@
 
 > **状态（0.3.x）**：本文描述的 persona / bootstrap / 按需知识模型仍然成立，但发布形态已是
 > 单包 `helm-d`（多 bundle preset 已归档，见仓库根 README「目录结构」），
-> 并新增了**运行时钩子层**（本文 §4.6）。注入模型的演进另见 [architecture-v2.md](architecture-v2.md)。
+> 并新增了**运行时钩子层**（本文 §4.6）。注入模型的演进另见本地归档 `dev-docs/architecture-history.md`（开发者文档，不入库）。
 
 > 本版按 [dsh-anchored-standard](https://github.com/xiaobright/dsh-anchored-standard) 的 preset 模型重写：
 > persona 由 `@deepseek-ai/dsh-persona` 以 `complete: true` 提供；首轮工具目录由

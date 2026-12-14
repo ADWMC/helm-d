@@ -231,7 +231,6 @@ dsh plugin --profile web remove @adwmc/helm-d
 - [更新日志](CHANGELOG.md)
 - [实战案例：BoosterX .NET 许可绕过](docs/case-studies/boosterx-dotnet-license-bypass.md)
 - [八题评测报告](docs/reports/FINAL-REPORT-v9.md)
-- [总方案：专业逆向 + 渗透操作链](docs/design/MASTER-PLAN-PRO-RE-PENTEST.md)
 
 ## 社区与支持
 

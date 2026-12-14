@@ -11,6 +11,12 @@
 
 ## [Unreleased]
 
+### 文档
+
+- `docs/` 清理：31 个只面向开发者的历史 / 设计文档移入本地 `dev-docs/`（已加入 `.gitignore`，不入库），其中 6 组按主题合并为 6 个文件（原文一字未改，仅加目录头与分隔）；`docs/` 只保留 README / CONTRIBUTING / MAINTENANCE / `scripts/checks/install-url.check.mjs` 直接引用的 8 个文档。
+- README / README.en 移除 `docs/design/MASTER-PLAN-PRO-RE-PENTEST.md` 链接；MAINTENANCE 的 preset 护栏改指本地 `dev-docs/incident-2026-08-26-preset-stale-generation.md`（注明不入库）。
+- CHANGELOG 历史条目里的 `docs/...` 路径按当时事实保留，不回改；`dev-docs/` 内的旧路径 → 新路径对照表见 `dev-docs/README.md`。
+
 ## [0.7.1] — 2026-11-29（fix：宿主提示词契约与会话状态修复）
 
 ### 修复
