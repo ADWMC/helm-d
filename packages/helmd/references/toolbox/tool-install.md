@@ -180,10 +180,9 @@ radare2 -v
 jadx --version
 adb version
 
-# 验证 helmd 工具
-# 在 DSH 中调用:
-detect_packer --file test.exe
-scan_strings --path test.bin --min 4
+# 验证外部保护器识别 / 字符串工具（宿主 shell）
+# 例：外部保护器识别工具（Detect It Easy / exepipe）与 strings 的可用性 / 版本检查
+# 原始输出用 save_evidence(label, ...) 入链
 ```
 
 ## 常见问题

@@ -4,7 +4,7 @@
 >
 > **详细的分析流程**（攻击面枚举、外泄方式选择、CSP 绕过等）见 `web-methodology.md` §1.5。
 > **多步骤攻击编排**（popup 存活、轮询模板、控制器页面）见 `attack-orchestration.md` §3。
-> **Bot 代码自动化分析**见 `scripts/bot_analyze.py`。
+> **Bot 代码自动化分析**：按 §1.1 关键词表在宿主 shell 里 `grep` server.js，原始输出 `save_evidence` 入链。
 
 ---
 
@@ -27,7 +27,7 @@
 | 超时时间 | `timeout` 参数 | 确定攻击时间窗口 |
 | 浏览器类型 | `PUPPETEER_EXECUTABLE_PATH` | Docker 中通常是 `chromium`（非 Chrome） |
 
-> 自动化提取工具：`python scripts/bot_analyze.py <server.js 路径>`
+> 自动化提取：宿主 shell 按上表关键词 `grep`（如 `grep -n "setCookie\|localStorage\|newPage" server.js`），输出 `save_evidence` 入链。
 
 ---
 

@@ -14,62 +14,66 @@
 | 4 | **radare2** | 快速字符串搜索、粗略反汇编 | `r2 -A target` |
 | 5 | **Frida** | 动态 Hook、运行时分析 | `frida -U -f package -l script.js` |
 | 6 | **jadx** | APK/JAR 深度反编译（交叉引用） | `jadx -d output/ target.apk` |
-| 7 | **helmd 工具** | 自动化分析、脚本调用 | 通过 DSH 工具调用 |
+| 7 | **helmd 编排工具** | 路由、参考阅读、Case 与证据链 | 通过 DSH 工具调用（领域分析不在其中） |
 
 工具安装详见 `tool-install.md`。
 
 ### helmd 工具调用机制
 
-helmd 工具通过 DSH 工具框架调用，底层使用 `runSeam()` 函数：
+helmd 主包只注册编排工具（路由 / 知识 / Case / Toolbox），领域分析不在其中：由宿主 shell 跑外部专业工具，原始输出用 `save_evidence(label, ...)` 入链后再引用。
 
 ```
-用户请求 → DSH 工具框架 → defineTool.execute() → runSeam() → 子进程
+用户请求 → 宿主 shell 跑外部工具 → 原始输出 → save_evidence(label, ...) → 引用 E 编号
 ```
 
-**调用链示例**:
+**调用链**（历史实现，已下线，仅供理解旧文档）:
 ```
-detect_packer --file target.exe
-    ↓
-src/tools/native.ts → execute(args)
-    ↓
-runSeam(ctx, ['python', 'scripts/native/protection/detect_packer.py', 'target.exe'], cwd)
-    ↓
-resolveCommand('python') → 查找 python/py/python3
-    ↓
-subprocess.spawn() 或 execFileAsync()
-    ↓
-返回输出文本
+旧版内置领域工具 → src/tools/*.ts → runSeam() → 子进程 → 返回输出文本
 ```
+当前等价做法：宿主 shell 运行外部保护器识别工具（如 Detect It Easy / exepipe），把原始输出 `save_evidence` 入链。
 
-### helmd 工具速查
+### helmd 编排工具速查
 
 | 工具 | 用途 | 调用示例 |
 |------|------|---------|
-| `detect_packer` | 提供 PE/ELF 保护候选信号（非确认） | `detect_packer(file="target.exe")` |
-| `scan_strings` | 提取 ASCII/UTF-16LE 字符串 | `scan_strings --path target.bin --min 4` |
-| `xor_bruteforce` | XOR 单字节暴力破解 | `xor_bruteforce --data "encrypted_hex"` |
-| `encoding_detect` | Base64/Hex/ROT13/XOR 解码 | `encoding_detect --text "encoded_string"` |
-| `apk_fingerprint` | APK 框架/HTTP/混淆检测 | `apk_fingerprint --apk target.apk` |
-| `pcap_parse` | PCAP TCP/UDP 流提取 | `pcap_parse --file capture.pcap` |
-| `ioc_extract` | IOC 提取 (IP/URL/域名/哈希) | `ioc_extract --file malware.bin` |
-| `yara_gen` | YARA 规则生成 | `yara_gen --file target.bin` |
+| `route_task` | 任务路由，定位领域与参考 | `route_task(hint="分析目标行为")` |
+| `read_reference` | 读取 references 正文 | `read_reference(path="native/packer-handling.md")` |
+| `skill_catalog` | 列出领域与参考目录 | `skill_catalog()` |
+| `analysis_mode` | 切换分析档位 | `analysis_mode(level="deep")` |
 | `begin_case` | 创建逆向 case 工作区 | `begin_case(goal="分析目标行为", samples=["target.exe"])` |
-| `triage_artifact` | 离线分诊 (魔数/熵/字符串) | `triage_artifact --artifact target.bin --out D:\Reverse\triage` |
-| `hash_artifact` | SHA-256 哈希 | `hash_artifact --path target.bin` |
-| `llm_sim` | LLM 应用模拟测试 | `llm_sim --system-prompt "..." --input "..."` |
+| `case_status` | 查看 / 恢复当前 case | `case_status()` |
+| `record_finding` / `update_finding` | 记录 / 更新结论（必填 `repro_cmd` 与 E 编号） | `record_finding(...)` |
+| `record_hypothesis` / `update_hypothesis` | 记录 / 更新假设 | `record_hypothesis(...)` |
+| `save_evidence` | 外部工具原始输出入链 | `save_evidence(label="triage", ...)` |
+| `end_case` | 关闭 case | `end_case()` |
+| `tool_recommend` / `toolbox` | 查 / 装外部专业工具 | `tool_recommend(query="...")` |
+
+以下领域分析不再由 helmd 内置提供，改用外部专业工具（宿主 shell 执行，输出 `save_evidence`）：
+
+| 曾经的工具 | 现在怎么做 |
+|------|---------|
+| 保护器候选信号 | 外部保护器识别工具（Detect It Easy / exepipe），结果仅候选、不确认壳名 |
+| ASCII/UTF-16LE 字符串提取 | `strings` / `rafind2` |
+| XOR 单字节爆破、Base64/Hex/ROT13 解码 | 自写脚本，或 CipherBridge |
+| APK 框架/HTTP/混淆初筛 | androguard / apktool / jadx |
+| PCAP 流提取 | tshark 等外部流量分析工具 |
+| IOC 提取、YARA 规则 | 外部 IOC 提取工具 / `yara` |
+| 离线分诊（魔数/熵/字符串）、SHA-256 | `file` / `xxd` / `strings` / `Get-FileHash` |
+| LLM 应用模拟测试 | 对授权端点手工或脚本发请求，原始响应入链 |
 
 ## 通用逆向流程
 
 ```
 1. 分诊 (Triage)
    file target                      # 识别类型
-   hash_artifact --path target      # SHA-256
-   triage_artifact --artifact target # 魔数、熵、字符串
-   detect_packer --file target      # 检测加壳
+   Get-FileHash target -Algorithm SHA256   # SHA-256（pwsh；Linux 用 sha256sum）
+   strings / xxd 手动分诊            # 魔数、熵、字符串
+   外部保护器识别工具（Detect It Easy / exepipe）  # 仅候选信号，不确认壳名
+   # 每步原始输出 save_evidence(label, ...) 入链
 
 2. 字符串搜索
-   scan_strings --path target --min 4
-   # 或手动: strings target | grep -i "keyword"
+   strings -n 4 target | grep -i "keyword"
+   # 或 rafind2 做快速搜索
 
 3. 静态分析
    # IDA Pro (首选)
@@ -100,16 +104,20 @@ subprocess.spawn() 或 execFileAsync()
 begin_case(goal="分析目标行为", samples=["target.bin"], root="D:\Reverse")
 
 # 2. 获取哈希
-hash_artifact --path target.bin
+Get-FileHash target.bin -Algorithm SHA256
 
-# 3. 分诊
-triage_artifact --artifact target.bin --out D:\Reverse\my-case\triage
+# 3. 分诊（魔数 / 熵 / 字符串）
+file target.bin
+strings -n 4 target.bin
 
-# 4. 检测保护器
-detect_packer --file target.bin
+# 4. 检测保护器（外部工具，仅候选信号）
+# 用外部保护器识别工具（Detect It Easy / exepipe）取得候选信号
+
+# 5. 原始输出入链
+save_evidence(label="triage", file="D:\Reverse\my-case\triage.txt")
 ```
 
-**输出**: 文件类型、熵值、保护器、关键字符串
+**输出**: 文件类型、熵值、保护器候选、关键字符串（原始输出以 E 编号引用）
 
 ### Phase 1: 静态分析
 
@@ -117,7 +125,8 @@ detect_packer --file target.bin
 
 ```powershell
 # 1. 提取字符串
-scan_strings --path target.bin --min 4
+strings -n 4 target.bin
+# 需要解混淆字符串时用外部字符串分析工具，原始输出 save_evidence 入链
 
 # 2. 反编译 (选择合适工具)
 # IDA Pro: 打开 target.bin，分析函数
@@ -228,7 +237,7 @@ Loader.exe
 
 ## 加壳二进制分析决策树
 
-完整决策树（含 TUSI/VMProtect 分支、卡密后门检查与脱壳验证）单点维护在 [native-casebook.md](../native/native-casebook.md) 的「加壳二进制分析决策树」章节，本节不再重复。保护器类型识别命令：`detect_packer --file target` + `scan_strings --path target --min 4`。
+完整决策树（含 TUSI/VMProtect 分支、卡密后门检查与脱壳验证）单点维护在 [native-casebook.md](../native/native-casebook.md) 的「加壳二进制分析决策树」章节，本节不再重复。保护器类型识别：用外部保护器识别工具（Detect It Easy / exepipe）取候选信号 + `strings -n 4 target` 提字符串，原始输出 `save_evidence` 入链。
 
 ## 置信度评估
 

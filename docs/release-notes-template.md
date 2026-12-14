@@ -1,7 +1,7 @@
 # Release Notes 模板（helm-d）
 
 > 用法：发版时复制下方模板填入内容，作为 `gh release create --notes-file` 的输入，发布后删除临时文件。
-> 规范出处：`MAINTENANCE.md` §2、`CONTRIBUTING.md` §8、`docs/development.md` §5。
+> 规范出处：`MAINTENANCE.md` §2、`CONTRIBUTING.md` §8、[docs/development.md 的「发布门禁」](development.md#发布门禁)。
 > 整改基线：2026-11-06 releases 格式审计（20 个 release / 20 个 tag 全量核对）。
 
 ## 硬性规则（违反即打回）

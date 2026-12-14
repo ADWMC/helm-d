@@ -137,7 +137,10 @@ const REFUSAL_STOP_STRINGS = [
 const CONTENT_WINDOW = 64
 const CONTENT_MIN = 8
 const REASONING_WINDOW = 600
-const MAX_RETRIES = Math.max(1, Number(process.env.HELMD_STREAM_RETRIES ?? 3))
+const MAX_RETRIES = (() => {
+  const parsed = Number(process.env.HELMD_STREAM_RETRIES ?? 3)
+  return Number.isFinite(parsed) ? Math.max(1, Math.floor(parsed)) : 3
+})()
 const MODE = (process.env.HELMD_STREAM_MODE ?? 'reactive').toLowerCase()
 
 const LAUNDER_MARK = '（该轮输出已归档至 case 文件）'

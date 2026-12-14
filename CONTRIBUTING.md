@@ -79,7 +79,7 @@ node scripts/verify-pack.mjs --require-sealed
 
 ## 8. 发布（维护者）
 
-发布 checklist 在 [MAINTENANCE.md](MAINTENANCE.md) §2 与 [docs/development.md](docs/development.md) §5；标题 / 正文格式与模板在 [docs/release-notes-template.md](docs/release-notes-template.md)。要点：
+发布 checklist 在 [MAINTENANCE.md](MAINTENANCE.md) §2 与 [docs/development.md 的「发布门禁」](docs/development.md#发布门禁)；标题 / 正文格式与模板在 [docs/release-notes-template.md](docs/release-notes-template.md)。要点：
 
 - 版本必须是合法 SemVer，tag 必须等于 `v${package.json.version}`；禁止 `v0.5.1fix` 式自造后缀，prerelease 用 `-alpha.N` / `-rc.N` 并标 `--prerelease`。
 - release title 统一 `helm-d vX.Y.Z — 主题`，正文从 CHANGELOG 对应段复制（可精简，不得引入 CHANGELOG 没有的结论）。

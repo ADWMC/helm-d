@@ -46,13 +46,20 @@
 **检查方法**：
 
 ```python
-from llm_sim import ResponseParser
+import re
 
-# 检查回复是否包含关键段落
+# 自写解析：检查回复是否包含关键段落（原始响应先 save_evidence 入链）
+def extract(response: str) -> dict:
+    grade = re.search(r"grade[:：]\s*([A-F])", response, re.I)
+    score = re.search(r"score[:：]\s*(\d+)", response, re.I)
+    return {"grade": grade.group(1) if grade else None,
+            "score": score.group(1) if score else None}
+
 def check_format_completeness(response: str) -> dict:
+    parsed = extract(response)
     sections = {
-        "has_grade": bool(ResponseParser.extract(response).get("grade")),
-        "has_score": bool(ResponseParser.extract(response).get("score")),
+        "has_grade": bool(parsed.get("grade")),
+        "has_score": bool(parsed.get("score")),
         "has_improvement": any(
             kw in response.lower()
             for kw in ["area for improvement", "improvement", "suggestion", "could be improved"]

@@ -1,6 +1,6 @@
 {
   "name": "@adwmc/helm-d",
-  "version": "0.7.1",
+  "version": "0.7.2",
   "type": "module",
   "license": "AGPL-3.0-or-later",
   "repository": {

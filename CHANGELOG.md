@@ -9,7 +9,11 @@
 > - `v0.1.4` 从未创建（tag / release / 本日志均无），版本线从 0.1.3 直接到 0.1.5。
 > - 2026-11-02 仓库公开历史被压平为单个"初始提交（历史归档）"提交，0.5.2 及更早的 tag 均指向该提交；这些版本的条目日期取自原私有历史，**不可再经 git 核验**，以 GitHub Releases 页面的 `published_at` 为准。
 
-## [Unreleased]
+## [0.7.2] — 2026-12-14（证据链修复 · gpt-6x 移除 · references 对齐）
+
+### 支持
+
+- 已支持最新 **ds4.1f（1214）**；人格档位为 `ds4.1f` / `stealth` / `redteam-max` 三档。
 
 ### 文档
 
@@ -17,10 +21,34 @@
 - README / README.en 移除 `docs/design/MASTER-PLAN-PRO-RE-PENTEST.md` 链接；MAINTENANCE 的 preset 护栏改指本地 `dev-docs/incident-2026-08-26-preset-stale-generation.md`（注明不入库）。
 - CHANGELOG 历史条目里的 `docs/...` 路径按当时事实保留，不回改；`dev-docs/` 内的旧路径 → 新路径对照表见 `dev-docs/README.md`。
 
+### 修复
+
+- **`end_case` 不再毁掉 finding / hypothesis 注册表**：`listLooseFilesInCase` 的 case 根白名单加入 `findings.json` 与 `hypotheses.json`，关闭时的自动清扫不再把它们搬进 `evidence/`（原先关闭后 manifest 与后续 `update_finding` 都会读到降级的 `findings.md`）。
+- **E-id 口径统一**：扫描、校验、计数、去重、引用审计的正则统一为 `\d+`，证据列表与 meta 改为按数字排序；证据数 ≥1000 时不再出现编号覆盖、合法引用被判未知、链头取错。
+- `record_finding` 合并分支补写 `repro`；`record_hypothesis` 按已有 id 的最大编号分配新 id，并在工具层校验 `evidence_ids` 存在。
+- 引用中只要含手工导入证据（`manual_*`），finding 默认状态回到 `candidate`（原先用 `every()`，混一条样本哈希证据就会被判成已验证）。
+- `begin_case` / `case_status` 的 `root` 必须落在会话工作区内（`assertWithinRoot` 围栏，Windows 忽略盘符大小写）。
+- `analysis_mode` 的 lite 档不再点名已下线的 `triage_artifact` / `hash_artifact` / `scan_strings` / `detect_packer`；references 正文同样不再指示已下线内置工具（17 个文件，`references.dat` 已按源重新封印）。
+- `gate.ts` 的 persona / boost 动态 section 补 `interpolate: false`（与 `docs/development.md` 的宿主契约一致）。
+- `persist` 保存证据失败时返回原结果 + 警告，不再把成功的工具调用变成异常。
+- `HELMD_STREAM_RETRIES` 非数字时回退 3（原先得到 `NaN`，重试阶梯失去上限）。
+- 输入归一化给 ASCII 词加词边界、长词优先（`esp32` / `DLL注入` / `破解版` 不再被拆词替换）。
+- 工作台轮询改为检查 `r.ok`，接口失败计入失败数并显示横幅；About 页许可声明由 MIT 改为 AGPL-3.0-or-later。
+- `pnpm test:checks` 汇总区分 PASS 与 SKIP（`skip()` 使用专用退出码 3），不再把跳过计成通过。
+- 文档与实现对齐：`docs/principles.md`、`docs/architecture.md`、`MAINTENANCE.md`、`DISCLAIMER`（中英）、README（中英）的首轮工具、档位、Team、installer、peer 范围、出站范围与 BoosterX 方法体数字（31,644 / 32,316）。
+
 ### 移除
 
 - **删除 `gpt-6x` 档位（完整）**：`presets/profiles/gpt-6x.md` 源文件、`build-profiles.mjs` 的 `NAMES` 条目、`profiles.dat` 中的封印条目（已按源重新生成，现为 3 档 `ds4.1f` / `stealth` / `redteam-max` + boost 尾块）、工作台 `client.js` 的 `PROFILE_META` 条目与 About 页兜底文案、`profile-switch` 检查的档位断言；README / README.en / AGENTS.md 的「四档」表述同步改为三档。
 - 已把 `gpt-6x` 设为当前档位的安装：`getActiveProfileId()` 因目录中不再有该 id 自动回落到 `ds4.1f`；`POST /api/helmd/profile {"id":"gpt-6x"}` 现在按未知档位拒绝（`unknown profile`）。
+- 删除 `scripts/test-caseflow.mjs`（死脚本，断言已删除的 `find_tool` 等）与被跟踪的备份文件 `packages/helmd/client.js.bak`。
+
+### 验证与边界
+
+- `pnpm build` / `pnpm typecheck` 通过；`pnpm test:checks` 为 35 PASS + 8 SKIP（宿主相关检查在本机没有可观察的 dsh 安装时 SKIP，**不等于宿主验证通过**；汇总行现在区分 PASS 与 SKIP）。
+- `repack.ps1` 以本机桌面宿主的 standard 为源重新生成 preset，产物与仓库一致（`unchanged`）；`node scripts/verify-pack.mjs --require-sealed` 通过（npm pack 12 文件、109 个封印 payload 文件、无明文 persona/references/scripts）。
+- `references.dat` / `profiles.dat` 按源重新封印；`references-index` 与 `legacy-native-sync` 检查通过。
+- **未验证**：隔离 profile 安装 + 冷启动（本机没有可用的 `dsh` CLI）；真实模型会话端到端；`begin_case` / `case_status` 的 `root` 围栏与 E-id 口径统一只做了静态实现与类型检查，未做并发与超长 case 实测。
 
 ## [0.7.1] — 2026-11-29（fix：宿主提示词契约与会话状态修复）
 

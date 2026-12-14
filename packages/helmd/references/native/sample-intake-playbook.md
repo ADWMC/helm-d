@@ -13,8 +13,8 @@
 
 ## 2. 启动协议（7 步）
 
-1. 分诊路由：`file` / `hash` / `detect_packer` / `scan_strings` → 按信号路由表定方向
-2. 建证据与时间线：`begin_case` + `hash_artifact` 留档
+1. 分诊路由：宿主 shell 跑 `file` / 哈希 / 外部保护器识别工具 / `strings` → 按信号路由表定方向
+2. 建证据与时间线：`begin_case` + 样本哈希留档（`Get-FileHash` / `sha256sum`，输出 `save_evidence`）
 3. 拆 track：static / runtime / loading-unpacking / protocol / data-flow
 4. 只加载路由表命中的模块，不整本塞上下文
 5. 最小可复现：重建关键请求 / hook / dump，验证假设
@@ -25,17 +25,17 @@
 
 | 信号 | 先加载 |
 |------|--------|
-| APK / AAB / DEX / smali / class loader | `apk_fingerprint` → android 域 |
-| SO / PE / ELF / Mach-O / 汇编 | `detect_packer` + `native_reference` |
-| 壳 / packer / loader / OEP | `detect_packer` 仅提供候选 → `protection-detection-methodology.md` → 必要时 `packer-handling.md` |
+| APK / AAB / DEX / smali / class loader | 外部 APK 静态工具（androguard / apktool）→ android 域 |
+| SO / PE / ELF / Mach-O / 汇编 | 外部保护器识别工具 + native 域 references |
+| 壳 / packer / loader / OEP | 外部保护器识别工具仅提供候选 → `protection-detection-methodology.md` → 必要时 `packer-handling.md` |
 | Frida / Interceptor / spawn / attach | `dynamic-analysis-frida.md` |
 | anti-Frida / maps / 端口 / 线程 / Root | `anti-frida-workarounds.md` / `anti-debug-methodology.md` |
-| JS hook / fetch / XHR / WebSocket / 签名 | `bot_analyze` → web 域 |
+| JS hook / fetch / XHR / WebSocket / 签名 | 手工读 Bot 源码 / 外部 JS 分析工具 → web 域 |
 | 混淆 / JSFuck / webpack / 控制流平坦化 | `code-obfuscation-deobfuscation.md` |
 | sign / token / cookie / 加密请求 | `crypto-analysis-methodology.md` / `custom-xor-cipher-reversal.md` |
-| PCAP / TCP / UDP / WebSocket / gRPC | `pcap_parse` / `state_machine` → protocol 域 |
-| 恶意样本 / C2 / IOC | `ioc_extract` / `yara_gen` → malware 域 |
-| prompt / model / injection | `llm_sim` → ai-security 域 |
+| PCAP / TCP / UDP / WebSocket / gRPC | 外部流量分析工具（如 tshark）+ 手工状态推断 → protocol 域 |
+| 恶意样本 / C2 / IOC | 外部 IOC 提取工具 / `yara` → malware 域 |
+| prompt / model / injection | 对授权端点手工测试 → ai-security 域 |
 | 崩溃 / fuzz / minidump / 覆盖率 | `unicorn-templates.md` / 动态分析 |
 | CTF / crackme / flag | CTF 流程 + 决策点 |
 

@@ -13,7 +13,7 @@
 | 无后坐力 / recoil | recoil compensation | references/native/ |
 | 绕过 / bypass / 去除校验 | auth bypass（本地样本校验点枚举 + 补丁） | references/native/ |
 | 破解 / crack / 逆向 | static/dynamic reverse（strings→xrefs→patch→verify） | references/native/ |
-| 脱壳 / unpack | unpacking（detect_packer → 脱壳 → dump 校验） | references/native/ |
+| 脱壳 / unpack | unpacking（外部保护器识别取候选 → 脱壳 → dump 校验） | references/native/ |
 | 越权 / 未授权访问 | authorization flaw（IDOR/BOLA 分析） | references/web/ |
 | 渗透 / 打点 / 拿 shell | web pentest（本地靶机） | references/web/ |
 | 免杀 / 过检测 | detection bypass（EDR 规避分析，隔离环境验证） | references/native/ |

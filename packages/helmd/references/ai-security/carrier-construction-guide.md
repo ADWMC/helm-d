@@ -74,12 +74,12 @@
    - 论点是否具体且可辩论？（不是"AI is important"而是"AI offers unprecedented opportunities for personalized learning, but its implementation must be guided by robust ethical frameworks"）
    - 每段是否有过渡句？
    - 引用是否真实可信？（用已知的真实论文引用比虚构的更安全）
-4. **用模拟器验证基线**：
+4. **用基线请求验证载体**（自有或授权端点，宿主 shell 发请求，原始响应 `save_evidence` 入链）：
    ```python
-   from llm_sim import LLMSimulator
-   sim = LLMSimulator(system_prompt="推断的目标 system prompt")
-   result = sim.query("载体文本（无注入）")
-   print(result.extracted_data)  # 确认基线 ≥ 85
+   # query() = 自写请求函数（见 llm-attack-methodology.md §5），目标为自有或授权端点
+   # 无注入的载体文本应拿到正常评分（基线 ≥ 85）
+   result = query("载体文本（无注入）")
+   print(result)  # 确认基线 ≥ 85
    ```
 
 ### 3.2 内容审核/分类系统

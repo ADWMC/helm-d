@@ -10,7 +10,7 @@ export const DEFAULT_LEVEL: Level = 'full'
 
 const CONTRACT: Record<Level, string> = {
   lite:
-    '快速分诊档：triage_artifact / hash_artifact / scan_strings / detect_packer 为主。' +
+    '快速分诊档：用外部专业工具做分诊（file / hash / strings / 保护器识别），原始输出用 save_evidence 入链。' +
     '单一结论行 + 一句依据，不做证据链（大样本或多阶段任务才 begin_case），不读长文档（decision-tree 可读）。' +
     '推进纪律：缺材料也先产出下一命令或 starter 脚本，不以纯建议收尾。',
   full:

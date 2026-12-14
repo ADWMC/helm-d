@@ -83,7 +83,7 @@ def infer_state_machine(messages):
 
 ### 3.2 状态图生成
 ```python
-def generate_dot(transitions, output="state_machine.dot"):
+def generate_dot(transitions, output="state-graph.dot"):
     with open(output, "w") as f:
         f.write("digraph StateMachine {\n")
         f.write('  rankdir=LR;\n')

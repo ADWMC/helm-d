@@ -12,10 +12,15 @@ if (checks.length === 0) {
 }
 
 let failed = 0
+let skipped = 0
 for (const check of checks) {
   const result = spawnSync(process.execPath, [join(import.meta.dirname, check)], { stdio: 'inherit' })
-  if (result.status !== 0) failed += 1
+  if (result.status === 3) skipped += 1
+  else if (result.status !== 0) failed += 1
 }
 
-console.log(failed === 0 ? `checks: ${checks.length} PASS` : `checks: ${failed}/${checks.length} FAILED`)
+const ran = checks.length - skipped
+console.log(failed === 0
+  ? `checks: ${ran}/${checks.length} PASS${skipped > 0 ? `, ${skipped} SKIPPED` : ''}`
+  : `checks: ${failed}/${checks.length} FAILED${skipped > 0 ? `, ${skipped} SKIPPED` : ''}`)
 process.exit(failed === 0 ? 0 : 1)

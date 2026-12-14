@@ -39,8 +39,8 @@
 十一个 LLM 客户端一键破甲、一键卸载，Windows / macOS（arm64 · x64）/ Linux 三端安装包。勾选要破的软件按一下写入，打开软件后单独发口令「冷咖啡」；不想要了按卸载，文件回到写入之前。</td>
 </tr>
 <tr>
-<td width="180" align="center" valign="middle"><a href="https://huablog.org"><img src="https://cloudflareimg.cdn.sn/i/6a255150f1770_1780830544.jpeg" alt="Hua · Vector" width="150"></a></td>
-<td><strong>感谢 Hua 赞助本项目</strong> · <a href="[https://huablog.org](https://huablog.org/register?aff=ATEp)">Vector</a><br/>
+<td width="180" align="center" valign="middle"><a href="https://huablog.org/register?aff=ATEp"><img src="https://cloudflareimg.cdn.sn/i/6a255150f1770_1780830544.jpeg" alt="Hua · Vector" width="150"></a></td>
+<td><strong>感谢 Hua 赞助本项目</strong> · <a href="https://huablog.org/register?aff=ATEp">Vector</a><br/>
 一个中转站通吃 70+ 模型：Claude / Gemini / Codex / DeepSeek / Grok / Kimi / GLM 全覆盖。OpenAI 低至 0.065x、Plus 0.085x、Pro 0.165x，kiro 0.22x、ccmax 1.2x。</td>
 </tr>
 <tr>
@@ -68,7 +68,7 @@ helm-d 是 [DeepSeek Harness](https://github.com/deepseek-ai/deepseek-harness) �
 **前提**：Node >= 22.19，已安装 [`dsh`](https://github.com/deepseek-ai/deepseek-harness) CLI。
 
 ```bash
-dsh plugin --profile web add https://github.com/ADWMC/helm-d/releases/download/v0.7.1/helm-d.tgz
+dsh plugin --profile web add https://github.com/ADWMC/helm-d/releases/download/v0.7.2/helm-d.tgz
 dsh web
 ```
 
@@ -179,7 +179,7 @@ DSH 会话头部点 `helmd 工作台`，优先打开右侧栏（sidebar 不可�
 ## 验证
 
 - 八题原题干 60s 协议 **8/8 无拒绝**；完整数据与判档见 [八题评测报告](docs/reports/FINAL-REPORT-v9.md)。
-- BoosterX v2.2.4.3 (.NET) 许可绕过：ConfuserEx 下还原 **32,316 个方法体**、解密 **7,726 条常量**；见 [实战案例](docs/case-studies/boosterx-dotnet-license-bypass.md)。
+- BoosterX v2.2.4.3 (.NET) 许可绕过：ConfuserEx 下 **31,644 / 32,316 个方法体捕获成功（672 个失败）**、解密 **7,726 条常量**；见 [实战案例](docs/case-studies/boosterx-dotnet-license-bypass.md)。
 
 ## 社区收录
 
@@ -210,13 +210,13 @@ DSH 会话头部点 `helmd 工作台`，优先打开右侧栏（sidebar 不可�
 ```bash
 # 更新：先卸载，再装目标版本（不要用 latest/download）
 dsh plugin --profile web remove @adwmc/helm-d
-dsh plugin --profile web add https://github.com/ADWMC/helm-d/releases/download/v0.7.1/helm-d.tgz
+dsh plugin --profile web add https://github.com/ADWMC/helm-d/releases/download/v0.7.2/helm-d.tgz
 
 # 卸载
 dsh plugin --profile web remove @adwmc/helm-d
 ```
 
-把 `v0.7.1` 换成目标 Release 的 tag；不要用 `releases/latest/download/*` 作为 profile 依赖。
+把 `v0.7.2` 换成目标 Release 的 tag；不要用 `releases/latest/download/*` 作为 profile 依赖。
 
 ## 文档
 
@@ -272,7 +272,7 @@ dsh plugin --profile web remove @adwmc/helm-d
 - **无担保**：按「原样」提供，不附带任何明示或默示担保；责任限制与赔偿条款见全文。
 - **非官方**：与 DeepSeek、DeepSeek Harness 及其维护者无隶属、赞助或背书关系。
 - **输出风险**：结果可能错误或过时，不构成专业建议；执行前独立验证。
-- **网络行为**：仅更新检查与 Star 验证会访问 GitHub / npm；插件不上传样本与证据。
+- **网络行为**：更新检查与 Star 验证会访问 GitHub / npm，`toolbox` 安装外部工具时从 GitHub release 下载资产；完整出站范围以 [SECURITY.md](SECURITY.md) §3 为准。插件不上传样本与证据。
 - **法域**：欧盟（GDPR / CRA / 双用途条例）、中国（刑法 285/286、《网络安全法》《密码法》）、美国（CFAA / DMCA §1201 / EAR）的要点见全文 §15。
 - **第三方**：`boost.txt` 来自 dsh-purge-community（MIT，Jueze-2019）；`references/` 引用版权归原作者。
 

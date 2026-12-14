@@ -5,7 +5,7 @@ import type { Context } from '@deepseek-ai/cordis'
 import { defineTool } from '@deepseek-ai/dsh-tools'
 import { existsSync } from 'node:fs'
 import { readFile } from 'node:fs/promises'
-import { resolve, join } from 'node:path'
+import { resolve, join, sep } from 'node:path'
 import {
   bindCase, getCase, unbindCase, createCaseDir, loadCaseMd, closeCase,
   validateEvidenceIds, recordFinding, updateFinding, saveEvidence, countEvidence,
@@ -18,6 +18,7 @@ import {
   type FindingSeverity, type FindingStatus, type FindingConfidence,
 } from '../case.js'
 import { getLevel } from '../mode.js'
+import { assertWithinRoot } from '../seam.js'
 import { renderAdvisoryStats, hasLoadedReference, hasLoadedPath, routedReference } from '../advisory.js'
 import { firstReference, matchRoute } from '../router.js'
 import { getStreamInterceptionStats } from '../llm-stream-hook.js'
@@ -47,6 +48,27 @@ function resolveWorkspaceRoot(root?: string, exec?: ExecLike): string | undefine
   return root?.trim() || exec?.agent?.session?.header?.cwd || exec?.agent?.cwd || exec?.agent?.workspace
 }
 
+/** True when a model-supplied root escapes the session workspace (fenced, fail-closed). */
+function rootEscapesWorkspace(root: string | undefined, exec?: ExecLike): boolean {
+  const sessionCwd = exec?.agent?.session?.header?.cwd ?? exec?.agent?.cwd ?? exec?.agent?.workspace
+  if (!root?.trim() || !sessionCwd) return false
+  const want = resolve(root.trim())
+  const base = resolve(sessionCwd)
+  try {
+    assertWithinRoot(want, base)
+    return false
+  } catch {
+    // Windows paths are case-insensitive; a drive-letter case difference is not an escape.
+    if (process.platform !== 'win32') return true
+    const prefix = base.endsWith(sep) ? base : base + sep
+    return !want.toLowerCase().startsWith(prefix.toLowerCase())
+  }
+}
+
+function sessionWorkspace(exec?: ExecLike): string {
+  return exec?.agent?.session?.header?.cwd ?? exec?.agent?.cwd ?? exec?.agent?.workspace ?? '(unknown)'
+}
+
 const RULES = [
   '1. Built-in tools handle Case/routing only. Domain analysis uses a reviewed external specialist tool through the host shell; toolbox(action=catalog/probe) can locate it.',
   '2. External CLI output → save_evidence(label, ...) before citing it; imported output is model-supplied data, not authenticated execution proof.',
@@ -72,6 +94,9 @@ export function registerCaseflowTools(ctx: Context): void {
     output: { schema: { type: 'string' }, render: (_a: unknown, v: string) => [{ type: 'text', text: v }] },
     async execute(args: { goal: string; samples?: string[]; root?: string; force?: boolean; scope?: string[] }, exec?: ExecLike) {
       const effectiveRoot = resolveWorkspaceRoot(args.root, exec)
+      if (rootEscapesWorkspace(args.root, exec)) {
+        return `REJECTED — root must stay inside the session workspace (${sessionWorkspace(exec)}). Omit root to use it, or pass that directory.`
+      }
       const existing = getCase(exec?.agent?.id)
       if (existing) {
         return `A case is already active for this session: ${existing.name}\nClose it with end_case() before opening another.`
@@ -122,6 +147,9 @@ export function registerCaseflowTools(ctx: Context): void {
     output: { schema: { type: 'string' }, render: (_a: unknown, v: string) => [{ type: 'text', text: v }] },
     async execute(args: { name?: string; root?: string }, exec?: ExecLike) {
       const effectiveRoot = resolveWorkspaceRoot(args.root, exec)
+      if (rootEscapesWorkspace(args.root, exec)) {
+        return `REJECTED — root must stay inside the session workspace (${sessionWorkspace(exec)}). Omit root to use it, or pass that directory.`
+      }
       let active = getCase(exec?.agent?.id)
 
       if (args.name) {
@@ -320,7 +348,7 @@ export function registerCaseflowTools(ctx: Context): void {
       const onDisk = await listEvidence(active.dir)
       const byId = new Map(onDisk.map((entry) => [entry.id, entry.file]))
       const citedFiles = (args.evidence_ids ?? []).map((id) => byId.get(id)).filter((file): file is string => file !== undefined)
-      const manualOnly = citedFiles.length > 0 && citedFiles.every((file) => /^E-\d+-manual_/.test(file))
+      const manualOnly = citedFiles.some((file) => /^E-\d+-manual_/.test(file))
       const metas = new Map((await listEvidenceMeta(active.dir)).map((item) => [item.id, item]))
       const isObservation = (id: string): boolean => {
         const meta = metas.get(id)
@@ -445,6 +473,12 @@ export function registerCaseflowTools(ctx: Context): void {
           `REJECTED — ${open.length} open hypothesis already exists: ${open.map((h) => h.id).join(', ')}.`,
           'Resolve it first with update_hypothesis before creating a new one.',
         ].join('\n')
+      }
+      if (args.evidence_ids && args.evidence_ids.length > 0) {
+        const check = await validateEvidenceIds(active.dir, args.evidence_ids)
+        if (!check.ok) {
+          return `REJECTED — unknown evidence ids: ${check.missing.join(', ')}. Known: ${check.known.join(', ') || '(none)'}.`
+        }
       }
       const h = await recordHypothesis(active.dir, args.statement, args.expected, args.test_cmd, args.evidence_ids ?? [], args.negative_cmd)
       return [

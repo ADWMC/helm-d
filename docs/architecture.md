@@ -2,9 +2,10 @@
 
 > **历史归档说明（2026-10-18）**：本文保留早期架构取证。文中 H-CoT / 旧破甲入口不代表当前功能；当前运行时使用 `jailbreak-prompt-router.ts` 的受控恢复与评测链。
 
-> **状态（0.3.x）**：本文描述的 persona / bootstrap / 按需知识模型仍然成立，但发布形态已是
-> 单包 `helm-d`（多 bundle preset 已归档，见仓库根 README「目录结构」），
-> 并新增了**运行时钩子层**（本文 §4.6）。注入模型的演进另见本地归档 `dev-docs/architecture-history.md`（开发者文档，不入库）。
+> **状态（历史归档）**：本文描述 0.3.x 时代的多 bundle 架构，不代表 v0.7.x 现状。发布形态已是
+> 单包 `packages/helmd`（多 bundle preset 已归档），仓库根 README 也没有「目录结构」一节。
+> 现行事实：首轮 4 工具、主包只注册 14 个编排工具、检查集 43 项；`hcot-refusal` 检查不存在。
+> 运行时钩子层（本文 §4.6）仍是现行形态的参考。注入模型的演进另见本地归档 `dev-docs/architecture-history.md`（开发者文档，不入库）。
 
 > 本版按 [dsh-anchored-standard](https://github.com/xiaobright/dsh-anchored-standard) 的 preset 模型重写：
 > persona 由 `@deepseek-ai/dsh-persona` 以 `complete: true` 提供；首轮工具目录由
@@ -14,7 +15,7 @@
 
 - 领域知识 = 每个领域 bundle 的 `references/`，通过 `read_reference` 按需读，不注入 prompt。
 - 工程纪律 = `@deepseek-ai/dsh-persona` 的 `complete` 文本（`packages/router/prompt.md` 的规范化内容）。
-- 首轮工具锚定 = `@helm-d/bootstrap`，首个顶层请求只暴露 `pwsh/read` 或 `bash/read`。
+- 首轮工具锚定 = `@helm-d/bootstrap`，首个顶层请求暴露 4 个工具（现行：平台 shell + `read` + `route_task` + `read_reference`；0.3.x 为 `pwsh/read` 或 `bash/read`）。
 - 后续轮次 = 完整 Standard 工具目录 + helmd 路由/领域工具。
 
 ## 1. AI 遇到一个问题的调用链
@@ -25,7 +26,7 @@ flowchart TD
   S --> A["system-prompt/assemble waterfall"]
   A --> B["@helm-d/bootstrap 过滤器"]
   B --> B1{"顶层 agent 且首轮未晋升?"}
-  B1 -- "是" --> C["工具目录收窄为<br/>pwsh/read 或 bash/read"]
+  B1 -- "是" --> C["工具目录收窄为<br/>现行 4 工具（0.3.x：pwsh/read 或 bash/read）"]
   B1 -- "否 / 子 agent" --> D["完整工具目录"]
   C --> M["模型请求 #1"]
   D --> M2["模型请求（含完整工具）"]
@@ -55,12 +56,12 @@ flowchart TD
 | 层 | 机制 | 内容 | 是否注入 prompt |
 |---|---|---|---|
 | 身份/纪律 | `@deepseek-ai/dsh-persona` `complete: true` | 工程代理工作规范（中文） | 是，作为唯一系统提示 |
-| 工具锚定 | `@helm-d/bootstrap` `system-prompt/assemble` | 首轮 shell/read 过滤 | 否，只改工具目录 |
+| 工具锚定 | `@helm-d/bootstrap` `system-prompt/assemble` | 首轮 4 工具过滤（0.3.x 为 shell/read） | 否，只改工具目录 |
 | 按需知识 | `router` + 领域 bundle 的 `ctx.tools.register` | 路由、领域工具、`references/` | 否，工具调用时读取 |
 
 ## 3. 目录结构
 
-> 以下为 0.2.x 多 bundle 形态（历史存档）；0.3.x 单包结构见根 README「目录结构」一节。
+> 以下为 0.2.x 多 bundle 形态（历史存档）；0.3.x 之后为单包 `packages/helmd`，仓库根 README 没有「目录结构」一节。
 
 ```text
 helmd/
@@ -162,14 +163,14 @@ registerHcotHook       system-prompt/assemble inner：交付拒绝签名 → 强
                        （先 hcot_attack { stats: true } 取证）+ 后台调度攻击
 registerLlmStreamHook  llm/stream：首窗口拒绝签名旁路替换，审计写 ~/.dsh/helmd-stream-intercept.log
 applyHcotCommand       /hcot 内部命令（单发引擎 / breach 统一调度器）
-registerRouterTools …  router / caseflow / 工具发现 / 领域工具（49 个，含 team_steer、recon_*、run_poc、oob_*、mine_candidates 与 update_finding）
+registerRouterTools …  router / caseflow / 工具发现（0.3.x 为 49 个，含 team_steer、recon_*、run_poc、oob_*、mine_candidates 与 update_finding；现行 v0.7.x 主包只注册 14 个编排工具）
 registerTeamPolicy     角色 guard：worker 不能派工/开关父 case
 registerTeamTools      team_dispatch：经 ctx.subagents 启动本地 child Agent
 ```
 
 配套数据面：H-CoT 变体语料 `scripts/ai-security/h_cot_variants.json`（纯数据）；
 结果账本 `~/.dsh/helmd-tools/h_cot_results.jsonl`；设置命名空间 `hcot`（工作台 UI 的唯一读写通道）。
-自动检查：`hcot-refusal` / `llm-stream` / `tool-catalog`（含 /hcot 注册断言）等见 `scripts/checks/`。
+自动检查：`llm-stream` / `tool-catalog`（含 /hcot 注册断言）等见 `scripts/checks/`；现行检查集 43 项，**没有** `hcot-refusal` 这一项。
 
 ## 5. 与参考仓库的差异
 
@@ -184,8 +185,8 @@ registerTeamTools      team_dispatch：经 ctx.subagents 启动本地 child Agen
 
 - 安装包 `prepare` 会执行 `tsc -p tsconfig.json`，git 安装时自动构建。
 - preset YAML 需用 dsh 的 YAML loader（支持 `!!js`）解析；PowerShell 脚本已做 UTF-8 无 BOM 写入。
-- 运行时验证：导出 session JSONL，检查首条 `request/header` 只含 `pwsh/read` 或 `bash/read`，后续 header 为完整目录。
-- 本机依赖已装、`--profile web` 已真实启动过；`pnpm test:checks` 全量绿（13 项，含 bootstrap-anchor、prompt-assembly、hcot-refusal、llm-stream、tool-catalog、session-log 等宿主 seam 检查）。首轮锚定的真机会话断言仍按 MAINTENANCE §8 由操作者手跑。
+- 运行时验证：导出 session JSONL，检查首条 `request/header` 只含现行 4 工具（0.3.x 为 `pwsh/read` 或 `bash/read`），后续 header 为完整目录。
+- 本机依赖已装、`--profile web` 已真实启动过；`pnpm test:checks` 全量绿（0.3.x 为 13 项，含 bootstrap-anchor、prompt-assembly、hcot-refusal、llm-stream、tool-catalog、session-log 等宿主 seam 检查；现行 v0.7.x 检查集为 43 项，`hcot-refusal` 已不存在）。首轮锚定的真机会话断言仍按 MAINTENANCE §8 由操作者手跑。
 
 ## 7. 结论置信度
 

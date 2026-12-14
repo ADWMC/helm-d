@@ -22,8 +22,11 @@ export function createReporter(subject) {
   }
 }
 
-/** Announce a skipped check and exit successfully (no host install, no build). */
+/** Dedicated exit status for a skipped check, so a runner can tell it from a pass. */
+export const SKIP_EXIT = 3
+
+/** Announce a skipped check and exit with the SKIP status (no host install, no build). */
 export function skip(subject, why) {
   console.log(`${subject}: SKIP (${why})`)
-  process.exit(0)
+  process.exit(SKIP_EXIT)
 }

@@ -87,7 +87,16 @@ async function persistHook(
   }
   const firstLine = result.split('\n').find((l) => l.trim()) ?? ''
   const large = result.length > 256 * 1024
-  const { id, path } = await saveEvidence(active.dir, toolName, result, firstLine, large ? { maxBytes: 0 } : {})
+  let saved: { id: string; path: string } | undefined
+  try {
+    saved = await saveEvidence(active.dir, toolName, result, firstLine, large ? { maxBytes: 0 } : {})
+  } catch {
+    // Persisting is best-effort: a full disk or an unwritable case dir must never turn
+    // a successful tool call into a tool error.
+    return result + '\n[evidence NOT persisted — saving failed; the output above is all you have]'
+  }
+  if (saved === undefined) return result + '\n[evidence NOT persisted — saving failed; the output above is all you have]'
+  const { id, path } = saved
   try {
     await nudgeCaseState(sessionId, agent, active)
   } catch {

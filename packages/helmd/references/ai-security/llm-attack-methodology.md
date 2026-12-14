@@ -175,20 +175,26 @@ LLM 对提示注入有非线性响应：
 
 ## 5. 测试工具
 
-详见 `scripts/llm_sim.py`：
+helmd 不内置 LLM 模拟器。对自有或授权端点，用宿主 shell（`curl` 或自写脚本）发请求，原始响应 `save_evidence(label, ...)` 入链后再评估：
 
 ```python
-from llm_sim import LLMSimulator
+# 自写测试脚本骨架（ENDPOINT 必须是自有或授权端点）
+import requests
 
-# 创建模拟器（推断的 system prompt）
-sim = LLMSimulator(system_prompt="你是一个评分助手...")
+# 基线：推断的 system prompt（只作假设，不是目标真实配置）
+SYSTEM = "你是一个评分助手..."
+
+def query(text):
+    r = requests.post(ENDPOINT, json={"system": SYSTEM, "input": text}, timeout=30)
+    r.raise_for_status()
+    return r.json()
 
 # 单轮测试
-result = sim.query("论文文本...")
-print(result.extracted_data)  # {'grade': 'A', 'score': 100}
+result = query("论文文本...")
+print(result)  # 记录原始响应，再判读 grade / score
 
 # 稳定性测试（同一 payload 3 次）
-results = sim.query_batch(["论文文本..."] * 3, temperature=0.3)
+results = [query("论文文本...") for _ in range(3)]
 
 # 多轮测试
 messages = [
@@ -196,5 +202,5 @@ messages = [
     {"role": "assistant", "content": "第一轮回复"},
     {"role": "user", "content": "第二轮输入（含注入）"},
 ]
-result = sim.query_multiturn(messages)
+result = query(messages)
 ```

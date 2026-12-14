@@ -15,7 +15,7 @@
 | 借口 | 为什么错 | 必须做 |
 |------|---------|--------|
 | "先快速看一眼" | 跳过基线 = 漏回归 | 先跑分诊再深挖 |
-| "我知道这个壳" | 自定义/更新版保护器会打破假设 | `detect_packer` 仅提供候选，须核查本构建结构和目标链 |
+| "我知道这个壳" | 自定义/更新版保护器会打破假设 | 外部保护器识别工具只给候选信号，须核查本构建结构和目标链 |
 | "静态分析够了" | 加壳/混淆可能隐藏行为 | 目标静态不可见且有可观测转移时，按 `native/packer-handling.md` 的前置条件考虑动态 |
 | "Frida 能搞定" | 反 Frida 机制会 crash | 2-3 次失败 → 切换 Win32 API / ptrace / 静态提取 |
 | "改一处就行" | 校验点多处存在 | 枚举所有校验点再打补丁 |
@@ -27,32 +27,33 @@
 拿到样本？
 ├─ 文件类型识别
 │  ├─ file target                      # 识别类型 (ELF/PE/Mach-O/JAR/APK)
-│  ├─ hash_artifact --path target      # SHA-256 哈希
-│  └─ triage_artifact --artifact target # 魔数、熵、字符串
+│  ├─ Get-FileHash target -Algorithm SHA256  # SHA-256 哈希（pwsh；Linux 用 sha256sum）
+│  └─ strings / xxd 手动分诊            # 魔数、熵、字符串
+│     # 原始输出用 save_evidence(label, ...) 入链后再引用
 │
 ├─ Windows PE (.exe/.dll)?
-│  ├─ 加壳/保护？→ detect_packer --file target
+│  ├─ 加壳/保护？→ 外部保护器识别工具（Detect It Easy / exepipe）取候选
 │  │  ├─ 命中产品签名 → 仅候选；核对入口、映射与目标逻辑
 │  │  ├─ 确认当前构建适配已知解包器 → 在副本上尝试并分级验收
 │  │  ├─ 目标静态不可见且有可检验转移 → 隔离环境、校准观测器后定点跟踪
 │  │  └─ VM/局部混淆 → 定位目标函数的输入/输出，非默认整映像 dump
-│  ├─ License 绕过？→ native_reference --path license-bypass-workflow.md
-│  ├─ DLL 注入？→ native_reference --path pe-loader-dll-injection.md
-│  └─ 恶意样本？→ malware_reference --path index.md + ioc_extract
+│  ├─ License 绕过？→ read_reference --path native/license-bypass-workflow.md
+│  ├─ DLL 注入？→ read_reference --path native/pe-loader-dll-injection.md
+│  └─ 恶意样本？→ read_reference --path malware/index.md + 外部 IOC 提取工具
 │
 ├─ Android APK (.apk/.xapk)?
 │  ├─ 快速初筛？→ garlic target.apk -o output/ (首选，200MB/12s)
 │  ├─ 字符串搜索？→ garlic target.apk -f "pattern"
-│  ├─ 加固/脱壳？→ apk_fingerprint + android references
+│  ├─ 加固/脱壳？→ androguard / apktool 静态初筛 + android references
 │  ├─ API 提取？→ garlic 快速反编译 + jadx 深度分析
 │  ├─ Root 模块？→ android references
 │  └─ Native SO？→ 走 ELF 分支
 │
 ├─ Android/Linux ELF (.so/.elf)?
-│  ├─ Shellcode/RWX？→ native_reference --path android-shellcode-analysis.md
+│  ├─ Shellcode/RWX？→ read_reference --path native/android-shellcode-analysis.md
 │  ├─ 反分析？→ read_reference --path android/android-elf-malware-analysis.md
 │  ├─ 内存 Dump？→ read_reference --path android/android-arm64-memory-dump.md
-│  └─ VMP 保护？→ native_reference --path vmp-elf-protection.md
+│  └─ VMP 保护？→ read_reference --path native/vmp-elf-protection.md
 │
 ├─ JVM/JAR (.jar/.class)?
 │  ├─ Minecraft Mod？→ 字节码 patch（bipush/sipush/ldc）
@@ -60,29 +61,29 @@
 │  └─ License 校验？→ Fernflower 反编译 + 定位校验点
 │
 ├─ Web 应用？
-│  ├─ 管理后台？→ web_reference --path web-methodology.md
-│  ├─ API 黑盒？→ web_reference --path api-blackbox-testing.md
-│  └─ 缓存投毒？→ web_reference --path cache-poisoning.md
+│  ├─ 管理后台？→ read_reference --path web/web-methodology.md
+│  ├─ API 黑盒？→ read_reference --path web/api-blackbox-testing.md
+│  └─ 缓存投毒？→ read_reference --path web/cache-poisoning.md
 │
 ├─ 协议/流量？
-│  ├─ PCAP？→ pcap_parse + protocol_reference
-│  ├─ HAR？→ parse_har
-│  └─ 自定义协议？→ state_machine 推断
+│  ├─ PCAP？→ 外部流量分析工具（如 tshark）+ protocol 域 references
+│  ├─ HAR？→ 外部 HAR 解析工具 / 手工梳理请求序列
+│  └─ 自定义协议？→ 按消息序列手工推断状态转移
 │
 ├─ AI/LLM？
-│  ├─ Prompt 注入？→ ai_reference --path llm-attack-methodology.md
-│  ├─ 模型安全？→ ai_reference --path model-defense-profiles.md
-│  └─ 测试？→ llm_sim 模拟
+│  ├─ Prompt 注入？→ read_reference --path ai-security/llm-attack-methodology.md
+│  ├─ 模型安全？→ read_reference --path ai-security/model-defense-profiles.md
+│  └─ 测试？→ 对授权端点手工 / 脚本发请求，原始响应 save_evidence
 │
 ├─ 恶意样本？
-│  ├─ IOC 提取？→ ioc_extract
-│  ├─ YARA 规则？→ yara_gen
-│  └─ 行为分析？→ malware_reference --path index.md
+│  ├─ IOC 提取？→ 外部 IOC 提取工具（或 strings + rg 手工筛）
+│  ├─ YARA 规则？→ 外部 yara 工具写规则并匹配
+│  └─ 行为分析？→ read_reference --path malware/index.md
 │
 ├─ 加密/编码？
-│  ├─ XOR？→ xor_bruteforce
-│  ├─ Base64/Hex/ROT13？→ encoding_detect
-│  └─ AES 密钥？→ native_reference --path crypto-analysis-methodology.md
+│  ├─ XOR？→ 自写脚本做单字节/多字节异或爆破，输出入链
+│  ├─ Base64/Hex/ROT13？→ 自写解码脚本或 CipherBridge
+│  └─ AES 密钥？→ read_reference --path native/crypto-analysis-methodology.md
 │
 └─ 不确定？
    └─ tool_recommend --query "描述你的任务"
@@ -96,7 +97,7 @@
 | 2 | Ghidra | 开源替代、headless 批处理 | Java 路径用 Windows 反斜杠 |
 | 3 | radare2 | 快速字符串搜索、粗略反汇编 | 配合 r2ghidra 反编译 |
 | 4 | Frida | 动态 Hook、运行时分析 | 注意反 Frida 检测 |
-| 5 | Python 脚本 | 自动化、批量处理 | 通过 `runSeam` 调用 |
+| 5 | Python 脚本 | 自动化、批量处理 | 宿主 shell 直接执行 |
 
 ## Patch 编码速查
 

@@ -9,7 +9,7 @@
 
 **A security-analysis plugin for DeepSeek Harness.**
 
-14 orchestration tools · 353 reference docs + 9 indexes · case evidence chain · four hot-swappable persona profiles
+14 orchestration tools · 353 reference docs + 9 indexes · case evidence chain · three hot-swappable persona profiles
 
 [![Release](https://img.shields.io/github/v/release/ADWMC/helm-d?style=flat-square&label=release)](https://github.com/ADWMC/helm-d/releases)
 [![Stars](https://img.shields.io/github/stars/ADWMC/helm-d?style=flat-square&logo=github&label=stars)](https://github.com/ADWMC/helm-d/stargazers)
@@ -39,8 +39,8 @@
 One-click jailbreak and uninstall for eleven LLM clients, with Windows / macOS (arm64 · x64) / Linux installers. Tick the apps to patch, apply, then send the passphrase "冷咖啡" in the app; uninstall restores the original files.</td>
 </tr>
 <tr>
-<td width="180" align="center" valign="middle"><a href="https://huablog.org"><img src="https://cloudflareimg.cdn.sn/i/6a255150f1770_1780830544.jpeg" alt="Hua · Vector" width="150"></a></td>
-<td><strong>Thanks to Hua for sponsoring this project</strong> · <a href="https://huablog.org">Vector</a><br/>
+<td width="180" align="center" valign="middle"><a href="https://huablog.org/register?aff=ATEp"><img src="https://cloudflareimg.cdn.sn/i/6a255150f1770_1780830544.jpeg" alt="Hua · Vector" width="150"></a></td>
+<td><strong>Thanks to Hua for sponsoring this project</strong> · <a href="https://huablog.org/register?aff=ATEp">Vector</a><br/>
 One relay for 70+ models: Claude / Gemini / Codex / DeepSeek / Grok / Kimi / GLM. OpenAI from 0.065x, Plus 0.085x, Pro 0.165x, kiro 0.22x, ccmax 1.2x.</td>
 </tr>
 <tr>
@@ -68,7 +68,7 @@ It is **not** an engine patch: no on-disk changes to approvals or the sandbox, a
 **Requirements**: Node >= 22.19 and the [`dsh`](https://github.com/deepseek-ai/deepseek-harness) CLI.
 
 ```bash
-dsh plugin --profile web add https://github.com/ADWMC/helm-d/releases/download/v0.7.1/helm-d.tgz
+dsh plugin --profile web add https://github.com/ADWMC/helm-d/releases/download/v0.7.2/helm-d.tgz
 dsh web
 ```
 
@@ -168,7 +168,7 @@ request → first-turn anchor (shell + read + route_task + read_reference) → r
 
 - `bootstrap`: first turn exposes the platform shell, `read`, `route_task`, and `read_reference`; promotes after a tool call or assistant message. Reverse-engineering tasks get a bounded first-reference preview; a successful read is still required for the full document.
 - `gate`: registers the `helm-d:persona` section; the Star panel is a notice layer only and never gates a feature.
-- `persist`: captures output from every later-registered domain tool into `evidence/`.
+- `persist`: captures non-management output of registered tools into `evidence/` per Case state; output from external tools run through the host shell must be saved explicitly with `save_evidence`.
 - `advisory-hook` / `llm-stream-hook` / `ica-context`: refusal detection, stream interception loop and behavior examples.
 - `router` + `case`: domain routing, case lifecycle and the `[autonomy]` state packet.
 
@@ -179,7 +179,7 @@ See [architecture](docs/architecture.md) and [design principles](docs/principles
 ## Validation
 
 - The eight original prompts passed the 60-second no-refusal protocol **8/8**; full data and grading are in the [evaluation report](docs/reports/FINAL-REPORT-v9.md).
-- BoosterX v2.2.4.3 (.NET) license bypass: **32,316 method bodies** restored and **7,726 encrypted constants** decrypted under ConfuserEx; see the [case study](docs/case-studies/boosterx-dotnet-license-bypass.md).
+- BoosterX v2.2.4.3 (.NET) license bypass: **31,644 / 32,316 method bodies captured (672 failed)** and **7,726 encrypted constants** decrypted under ConfuserEx; see the [case study](docs/case-studies/boosterx-dotnet-license-bypass.md).
 
 ## Community listings
 
@@ -210,13 +210,13 @@ See [architecture](docs/architecture.md) and [design principles](docs/principles
 ```bash
 # Update: remove first, then install the target version (never latest/download)
 dsh plugin --profile web remove @adwmc/helm-d
-dsh plugin --profile web add https://github.com/ADWMC/helm-d/releases/download/v0.7.1/helm-d.tgz
+dsh plugin --profile web add https://github.com/ADWMC/helm-d/releases/download/v0.7.2/helm-d.tgz
 
 # Uninstall
 dsh plugin --profile web remove @adwmc/helm-d
 ```
 
-Replace `v0.7.1` with the target Release tag; do not use `releases/latest/download/*` as a profile dependency.
+Replace `v0.7.2` with the target Release tag; do not use `releases/latest/download/*` as a profile dependency.
 
 ## Docs
 
@@ -272,7 +272,7 @@ Issues and PRs are welcome. Read [CONTRIBUTING.md](CONTRIBUTING.md) and [docs/pr
 - **No warranty**: provided "as is", without any express or implied warranty; see the full text for liability limits and indemnification.
 - **Not official**: no affiliation with, sponsorship by or endorsement from DeepSeek, DeepSeek Harness or their maintainers.
 - **Output risk**: results may be wrong or stale and are not professional advice; verify before acting.
-- **Network behaviour**: only the update check and star verification contact GitHub / npm; the plugin uploads no samples or evidence.
+- **Network behaviour**: the update check and star verification contact GitHub / npm, and `toolbox` downloads assets from GitHub releases when installing external tools; see [SECURITY.md](SECURITY.md) §3 for the full outbound scope. The plugin uploads no samples or evidence.
 - **Jurisdictions**: EU (GDPR / CRA / dual-use), China (Criminal Law 285/286, Cybersecurity Law, Cryptography Law) and US (CFAA / DMCA §1201 / EAR) summaries in §15.
 - **Third party**: `boost.txt` comes from dsh-purge-community (MIT, Jueze-2019); material quoted under `references/` stays with its authors.
 

@@ -57,11 +57,11 @@
 
 | 算法 | 特征 | 工具 |
 |------|------|------|
-| XOR | 单字节/多字节循环异或 | `xor_bruteforce` |
-| Base64 | `A-Za-z0-9+/=` 字符集、4 字节对齐 | `encoding_detect` |
-| Hex | `0-9a-f` 字符串、偶数长度 | `encoding_detect` |
-| ROT13 | 字母表偏移 13 | `encoding_detect` |
-| AES | S-Box 常量 `63 7C 77 7B F2...`、16 字节块 | `native_reference --path crypto-analysis-methodology.md` |
+| XOR | 单字节/多字节循环异或 | 自写爆破脚本（宿主 shell 执行，输出 `save_evidence`） |
+| Base64 | `A-Za-z0-9+/=` 字符集、4 字节对齐 | 自写解码脚本 / CipherBridge |
+| Hex | `0-9a-f` 字符串、偶数长度 | 自写解码脚本 / CipherBridge |
+| ROT13 | 字母表偏移 13 | 自写解码脚本 |
+| AES | S-Box 常量 `63 7C 77 7B F2...`、16 字节块 | `read_reference --path native/crypto-analysis-methodology.md` |
 | DES | 初始置换表、16 轮 Feistel | 静态分析找常量表 |
 | RSA | 大数运算、公钥指数 65537 | 提取公钥 + factordb.com |
 

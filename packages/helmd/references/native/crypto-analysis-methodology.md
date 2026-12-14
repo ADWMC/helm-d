@@ -54,7 +54,7 @@ def detect_encoding(data):
 
 ### 2.1 单字节 XOR 爆破
 ```python
-def xor_bruteforce(data, top_n=10):
+def xor_single_byte_bruteforce(data, top_n=10):
     """爆破单字节 XOR 密钥"""
     results = []
     for key in range(256):

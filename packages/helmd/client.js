@@ -1210,7 +1210,7 @@ exports.apply = function apply(ctx) {
 		var changes = result && Array.isArray(result.releaseNotes) && result.releaseNotes.length > 0
 			? result.releaseNotes
 			: fallbackChanges;
-		var disclaimer = "仅供学习交流与授权安全评估。使用者须自行确保所有操作均在本人拥有的资产或已获得书面授权的范围内进行。未经授权对他人系统进行扫描、探测或入侵属于违法行为。本项目按 MIT “原样”提供，不附带任何担保。部分代码由 AI 辅助生成，使用前请自行审查。";
+		var disclaimer = "仅供学习交流与授权安全评估。使用者须自行确保所有操作均在本人拥有的资产或已获得书面授权的范围内进行。未经授权对他人系统进行扫描、探测或入侵属于违法行为。本项目按 AGPL-3.0-or-later “原样”提供，不附带任何担保。部分代码由 AI 辅助生成，使用前请自行审查。";
 
 		return h("div", { style: { display: "flex", flexDirection: "column", gap: 10 } },
 			h("div", { style: S.card },
@@ -1308,7 +1308,7 @@ exports.apply = function apply(ctx) {
 					}
 				} catch (err) {}
 				var caseQuery = sid ? "?sessionId=" + encodeURIComponent(String(sid)) : "";
-				var jsonOr = function (r) { return r.json(); };
+				var jsonOr = function (r) { return r.ok ? r.json() : null; };
 				Promise.all([
 					fetch('/api/helmd/tools').then(jsonOr),
 					fetch('/api/helmd/intercept').then(jsonOr),

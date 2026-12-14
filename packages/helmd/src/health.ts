@@ -488,8 +488,11 @@ function evaluateHealthCore(): HelmdHealth {
 }
 
 /**
- * Evaluate the preset patch fingerprint and, when it drifted, optionally regenerate it
- * from the installed host standard (`HELMD_AUTO_HEAL=1` opts in; default is report-only).
+ * Evaluate the preset patch fingerprint and, when it drifted, regenerate it from the
+ * installed host standard. The default `auto` policy repairs only statuses that prove
+ * the deployed file is ours (STALE / HOST_UPGRADED — it carries the gen-preset header);
+ * `HELMD_AUTO_HEAL=0` makes every status report-only and `HELMD_AUTO_HEAL=1` forces a
+ * rewrite (a `.bak` is kept next to the file).
  * @returns the health verdict, with the auto-heal outcome folded in.
  */
 export function evaluateHealth(): HelmdHealth {

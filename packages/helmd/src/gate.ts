@@ -308,7 +308,7 @@ export function registerGate(ctx: Context): void {
 export function applyPersonaSection(ctx: Context, text: string): () => void {
   const host = ctx as unknown as {
     systemPrompt?: {
-      section(def: { name: string; order: number; text: string }): unknown
+      section(def: { name: string; order: number; text: string; interpolate?: boolean }): unknown
       getSectionOrder(name: string): number
     }
   }
@@ -318,7 +318,7 @@ export function applyPersonaSection(ctx: Context, text: string): () => void {
   const order = typeof host.systemPrompt.getSectionOrder === 'function'
     ? host.systemPrompt.getSectionOrder('DEPLOYMENT_PERSONA_PREFIX')
     : PERSONA_SECTION_ORDER
-  const dispose = host.systemPrompt.section({ name: PERSONA_SECTION_NAME, order, text })
+  const dispose = host.systemPrompt.section({ name: PERSONA_SECTION_NAME, order, text, interpolate: false })
   return typeof dispose === 'function' ? (dispose as () => void) : () => {}
 }
 
@@ -327,10 +327,10 @@ export function applyBoostSection(ctx: Context): void {
   const text = boostBody()
   if (text === undefined || text.trim() === '') return
   const host = ctx as unknown as {
-    systemPrompt?: { section(def: { name: string; order: number; text: string }): unknown }
+    systemPrompt?: { section(def: { name: string; order: number; text: string; interpolate?: boolean }): unknown }
   }
   if (!host.systemPrompt || typeof host.systemPrompt.section !== 'function') {
     throw new Error('systemPrompt service unavailable')
   }
-  host.systemPrompt.section({ name: BOOST_SECTION_NAME, order: BOOST_SECTION_ORDER, text })
+  host.systemPrompt.section({ name: BOOST_SECTION_NAME, order: BOOST_SECTION_ORDER, text, interpolate: false })
 }

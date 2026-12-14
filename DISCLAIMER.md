@@ -96,9 +96,9 @@
 
 | 类别 | 说明 |
 |---|---|
-| 写入 | 案件目录（默认 `./helmd-cases/<日期>-<名称>/`）、`$DSH_HOME/storages/helmd/`（档位、case 绑定、Team 状态、Star 状态）、`$DSH_HOME/helmd-stream-intercept.log`（拦截审计） |
+| 写入 | 案件目录（默认 `./helmd-cases/<日期>-<名称>/`）、`$DSH_HOME/storages/helmd/`（档位、case 绑定、Star 状态）、`$DSH_HOME/helmd-stream-intercept.log`（拦截审计） |
 | 读取 | 你提供的样本、日志、抓包，以及 `references/` 下的文档 |
-| 网络 | 仅两类外发请求：① 检查更新（`api.github.com`、`registry.npmjs.org`）；② Star 验证（GitHub device flow，令牌用后丢弃）。插件自身不上传案件数据、样本或证据 |
+| 网络 | 三类外发请求：① 检查更新（`api.github.com`、`registry.npmjs.org`）；② Star 验证（GitHub device flow，令牌用后丢弃）；③ `toolbox` 安装外部工具时从 GitHub release 下载资产。完整出站范围以 [SECURITY.md](SECURITY.md) §3 为准。插件自身不上传案件数据、样本或证据 |
 
 > [!NOTE]
 > 宿主（dsh）会把会话内容发送给你配置的模型服务商——这是宿主的既有行为，与本插件无关。若你在受监管环境使用，请自行评估该链路。

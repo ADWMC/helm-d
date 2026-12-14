@@ -114,12 +114,12 @@ decrypt     : python scripts/native/jvm/decrypt_sites.py sites.json oracle_out.t
 
 | 阶段 | 工具 | 说明 |
 |------|------|------|
-| 侦察 | `triage_artifact` / `hash_artifact` / `scan_strings` | 常规分诊先行 |
+| 侦察 | `file` / `Get-FileHash` / `strings`（宿主 shell，输出 `save_evidence`） | 常规分诊先行 |
 | Stage-1 | `scripts/native/jvm/scan_jar.py` | 分类+指纹一把出 |
 | Stage-2 | `javap -c -p`（JDK 自带） | 解剖四元组，无第三方依赖 |
 | Stage-3/4 | `KeyProbe.java` / `Oracle.java` | headless JVM 直调 |
 | 反编译交叉印证 | garlic / jadx | 快速反编译对照明文常量 |
-| 报告 | `begin_case` / `evidence_reference` | 存证与报告模板 |
+| 报告 | `begin_case` / `save_evidence` | 存证与报告模板（模板见 evidence 域 references） |
 
 ## 8. 案例基准（验证数字，供对拍）
 

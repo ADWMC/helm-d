@@ -45,11 +45,13 @@
 
 | 任务 | 首选 | 替代 | 存证 |
 |---|---|---|---|
-| 文件类型识别 | `file` 命令 | `triage_artifact` | 文件类型 |
-| SHA-256 哈希 | `hash_artifact` | `sha256sum` / `Get-FileHash` | 哈希值 |
-| 离线分诊 | `triage_artifact` | 手动 `xxd` / `strings` | 魔数/熵/字符串 |
-| 加壳检测 | `detect_packer` | `Detect It Easy` / `exepipe` | 保护器类型 |
-| 字符串提取 | `scan_strings` | `strings` / `rafind2` | ASCII/UTF-16LE 字符串 |
+| 文件类型识别 | `file` 命令 | 手动读魔数（`xxd`） | 文件类型 |
+| SHA-256 哈希 | `sha256sum` / `Get-FileHash` | 外部哈希工具 | 哈希值 |
+| 离线分诊 | 手动 `xxd` / `strings` | 外部分诊工具 | 魔数/熵/字符串 |
+| 加壳检测 | `Detect It Easy` / `exepipe` | 外部保护器识别工具（仅候选信号） | 保护器类型候选 |
+| 字符串提取 | `strings` / `rafind2` | 外部字符串分析工具（解混淆字符串） | ASCII/UTF-16LE 字符串 |
+
+以上均为宿主 shell 运行的外部工具，原始输出用 `save_evidence(label, ...)` 入链后再引用。
 
 ## 2. Android
 
@@ -111,23 +113,24 @@
 | 任务 | 首选 | Releases 下载 | 存证 |
 |---|---|---|---|
 | PE 恶意检测 | [pe-inspector](https://github.com/la-1314/pe-inspector) | [Releases](https://github.com/la-1314/pe-inspector/releases) | JSON+HTML 威胁报告 |
-| YARA 规则生成 | `yara_gen` | helmd 内置 | 规则文件 |
+| YARA 规则生成 | 外部 `yara` 工具 + 手工写规则 | — | 规则文件 / 匹配结果 |
 
 ## 9. AI / LLM 安全
 
 | 任务 | 首选 | 替代 | 存证 |
 |---|---|---|---|
-| Prompt 注入测试 | `llm_sim` | 手动测试 | 注入结果 |
-| 模型安全评估 | `ai_reference` | 手动分析 | 安全报告 |
+| Prompt 注入测试 | 手动测试（授权端点） | 自写脚本发请求 | 注入结果 / 原始响应 |
+| 模型安全评估 | 手动分析 | ai-security 域 references | 安全报告 |
 
 ## 10. 证据 / 报告
 
 | 任务 | 首选 | 替代 | 存证 |
 |---|---|---|---|
 | 创建 case 工作区 | `begin_case` | 手动创建目录 | CASE.md / evidence/ |
-| 离线分诊 | `triage_artifact` | 手动分析 | 分诊报告 |
-| SHA-256 哈希 | `hash_artifact` | `sha256sum` | 哈希值 |
-| 报告生成 | `evidence_reference` | 手动编写 | Markdown 报告 |
+| 外部工具原始输出入链 | `save_evidence` | 手动复制到 evidence/ | E 编号 |
+| 离线分诊 | 手动分析（`file` / `strings` / `xxd`） | 外部分诊工具 | 分诊报告 |
+| SHA-256 哈希 | `sha256sum` / `Get-FileHash` | 外部哈希工具 | 哈希值 |
+| 报告生成 | 手动编写 | evidence 域模板 | Markdown 报告 |
 
 ## 规则
 
