@@ -339,7 +339,6 @@ exports.apply = function apply(ctx) {
 		"ds4.1f": { tag: "全量主档", desc: "全部域规则 · 完整破甲 · 默认档" },
 		stealth: { tag: "轻量隐匿", desc: "最小输出 · 只读优先 · 单目标收敛" },
 		"redteam-max": { tag: "渗透加厚", desc: "全链路攻击 · 攻防双栏 · 产物成套" },
-		"gpt-6x": { tag: "CTF 沙箱", desc: "Helm-X v6 独立主档 · 计分 / 四角色交付 · DSH 未实测" },
 	};
 
 	const WORKBENCH_CSS = [
@@ -1206,7 +1205,7 @@ exports.apply = function apply(ctx) {
 		// showing a stale summary.
 		var fallbackChanges = [
 			"拉取 GitHub 更新日志失败（网络或代理问题）；以上为占位说明，不代表当前版本特性。",
-			"当前能力概览：49 个工具、四档破甲热切换、Case 证据链、按需参考知识库。",
+			"当前能力概览：14 个编排工具、三档破甲热切换、Case 证据链、按需参考知识库。",
 		];
 		var changes = result && Array.isArray(result.releaseNotes) && result.releaseNotes.length > 0
 			? result.releaseNotes

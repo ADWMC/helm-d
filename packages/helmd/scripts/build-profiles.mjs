@@ -20,7 +20,7 @@ const outPath = join(pkg, 'presets', 'profiles.dat')
 
 const { seal } = await import(pathToFileURL(join(pkg, 'dist', 'crypt.js')).href)
 
-const NAMES = { 'ds4.1f': '似乎是ds4.1f v10', stealth: '概率通用（轻量）', 'redteam-max': '概率通用（加厚）', 'gpt-6x': 'gpt 6x' }
+const NAMES = { 'ds4.1f': '似乎是ds4.1f v10', stealth: '概率通用（轻量）', 'redteam-max': '概率通用（加厚）' }
 
 const files = readdirSync(profilesDir).filter((f) => f.endsWith('.md'))
 if (files.length === 0) throw new Error(`no profiles found in ${profilesDir}`)

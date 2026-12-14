@@ -43,7 +43,7 @@ const statePath = join(home, 'storages', 'helmd', 'profile.json')
 
 await report.check('the sealed catalog carries the core profile and both mode overlays', () => {
   const ids = profile.profileStatus().profiles.map((p) => p.id)
-  assert.deepEqual(ids.sort(), ['ds4.1f', 'gpt-6x', 'redteam-max', 'stealth'])
+  assert.deepEqual(ids.sort(), ['ds4.1f', 'redteam-max', 'stealth'])
 })
 
 await report.check('mode overlays extend the full core body instead of replacing it', () => {

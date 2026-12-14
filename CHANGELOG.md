@@ -17,6 +17,11 @@
 - README / README.en 移除 `docs/design/MASTER-PLAN-PRO-RE-PENTEST.md` 链接；MAINTENANCE 的 preset 护栏改指本地 `dev-docs/incident-2026-08-26-preset-stale-generation.md`（注明不入库）。
 - CHANGELOG 历史条目里的 `docs/...` 路径按当时事实保留，不回改；`dev-docs/` 内的旧路径 → 新路径对照表见 `dev-docs/README.md`。
 
+### 移除
+
+- **删除 `gpt-6x` 档位（完整）**：`presets/profiles/gpt-6x.md` 源文件、`build-profiles.mjs` 的 `NAMES` 条目、`profiles.dat` 中的封印条目（已按源重新生成，现为 3 档 `ds4.1f` / `stealth` / `redteam-max` + boost 尾块）、工作台 `client.js` 的 `PROFILE_META` 条目与 About 页兜底文案、`profile-switch` 检查的档位断言；README / README.en / AGENTS.md 的「四档」表述同步改为三档。
+- 已把 `gpt-6x` 设为当前档位的安装：`getActiveProfileId()` 因目录中不再有该 id 自动回落到 `ds4.1f`；`POST /api/helmd/profile {"id":"gpt-6x"}` 现在按未知档位拒绝（`unknown profile`）。
+
 ## [0.7.1] — 2026-11-29（fix：宿主提示词契约与会话状态修复）
 
 ### 修复

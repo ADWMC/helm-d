@@ -59,7 +59,7 @@ helm-d is a [DeepSeek Harness](https://github.com/deepseek-ai/deepseek-harness) 
 - **14 orchestration tools** for Case lifecycle, routing/references and external-tool discovery; no bundled domain analyzers or active probes.
 - **An evidence chain**: tool output lands in `evidence/`; conclusions must cite E ids and a reproducible `repro_cmd`.
 - **On-demand knowledge**: 353 reference docs plus 9 indexes read through `read_reference`, never stuffed into the system prompt.
-- **Four persona tiers**: ds4.1f / stealth / redteam-max / gpt-6x, switched from the workbench without restarting the host.
+- **Three persona tiers**: ds4.1f / stealth / redteam-max, switched from the workbench without restarting the host.
 
 It is **not** an engine patch: no on-disk changes to approvals or the sandbox, and no separate process. It can coexist with patch-style tools.
 
@@ -104,20 +104,19 @@ Citing an E id that does not exist is rejected. `repro_cmd` is required: a concl
 |---|---|
 | **Six domains, external specialists** | Android, Web, Native, Protocol, Malware and AI-Security references and tool discovery; no built-in domain analyzers |
 | **Case & evidence** | On-disk workspace, automatic evidence capture, E-id validation, `repro_cmd` gate; `case_status` restores context after compaction |
-| **Persona profiles** | ds4.1f / stealth / redteam-max / gpt-6x; `POST /api/helmd/profile` disposes and re-registers the persona section in place — no host restart |
+| **Persona profiles** | ds4.1f / stealth / redteam-max; `POST /api/helmd/profile` disposes and re-registers the persona section in place — no host restart |
 | **On-demand references** | 353 docs plus 9 indexes routed by `skill_catalog` and read by `read_reference`, not injected into the system prompt |
 | **Autonomy packet** | `case_status` returns hypotheses, findings, evidence, dead ends, the matching playbook and the next action |
 | **Workbench** | Six tabs — Armor / Case / Tools / Intercept / Settings / About — with a sidebar-first entry, backed by `/api/helmd/*` |
 
 <details>
-<summary>What the four persona profiles change (expand)</summary>
+<summary>What the three persona profiles change (expand)</summary>
 
 | Profile | Positioning | Content |
 |---|---|---|
 | **ds4.1f** | "似乎是ds4.1f v10" — general-purpose default | Full base rules |
 | **stealth** | "概率通用（轻量）" — low-noise | ds4.1f + minimal output / read-first / single-target focus |
 | **redteam-max** | "概率通用（加厚）" — heavier pentest | ds4.1f + full attack chain / dual-column output / complete deliverables |
-| **gpt-6x** | "gpt 6x" — standalone CTF-sandbox tier | Helm-X v6: CTF framing, scoring table, four-role delivery contract (not yet tested on DSH) |
 
 All three are sealed in `profiles.dat`. Switching disposes the old section and re-registers it in place; no host restart.
 
@@ -127,7 +126,7 @@ All three are sealed in `profiles.dat`. Switching disposes the old section and r
 
 Click the `helmd` workbench button in the DSH session header. It opens the right sidebar first and falls back to a popover only when the sidebar service is unavailable:
 
-- **Profiles**: switch between the four personas live.
+- **Profiles**: switch between the three personas live.
 - **Case**: the case bound to this session — hypotheses, findings, evidence and open questions. When unbound it shows a hint plus recent on-disk cases instead of another session's investigation.
 - **Tools**: external tool catalog (GitHub repos only), install status, release-asset install/uninstall.
 - **Intercept**: counts and recent history from the stream refusal loop.
