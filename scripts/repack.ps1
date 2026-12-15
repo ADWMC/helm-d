@@ -21,12 +21,18 @@ Write-Output "generator synced: scripts/gen-preset.mjs -> packages/helmd/scripts
 
 # v2 chain: tsc first (build-profiles imports dist/crypt.js), then seal the
 # persona profiles into presets/profiles.dat BEFORE npm pack picks them up.
-Set-Location (Join-Path $repo "packages\helmd")
-npm run build 2>&1 | Select-Object -Last 1
-if ($LASTEXITCODE -ne 0) { throw "tsc build failed (exit $LASTEXITCODE)" }
-node (Join-Path (Join-Path $repo "packages\helmd") "scripts\build-profiles.mjs")
+$pkgDir = Join-Path $repo "packages\helmd"
+Push-Location $pkgDir
+try {
+    npm run build 2>&1 | Select-Object -Last 1
+    if ($LASTEXITCODE -ne 0) { throw "tsc build failed (exit $LASTEXITCODE)" }
+}
+finally {
+    Pop-Location
+}
+node (Join-Path $pkgDir "scripts\build-profiles.mjs")
 if ($LASTEXITCODE -ne 0) { throw "build-profiles failed (exit $LASTEXITCODE)" }
-node (Join-Path (Join-Path $repo "packages\helmd") "scripts\build-sealed.mjs")
+node (Join-Path $pkgDir "scripts\build-sealed.mjs")
 if ($LASTEXITCODE -ne 0) { throw "build-sealed failed (exit $LASTEXITCODE)" }
 Write-Output "profiles sealed: presets/profiles.dat"
 

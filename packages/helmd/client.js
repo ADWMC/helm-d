@@ -1310,7 +1310,7 @@ exports.apply = function apply(ctx) {
 				var caseQuery = sid ? "?sessionId=" + encodeURIComponent(String(sid)) : "";
 				var jsonOr = function (r) { return r.ok ? r.json() : null; };
 				Promise.all([
-					fetch('/api/helmd/tools').then(jsonOr),
+					fetch('/api/helmd/tools' + caseQuery).then(jsonOr),
 					fetch('/api/helmd/intercept').then(jsonOr),
 					fetch('/api/helmd/health').then(jsonOr),
 					fetch('/api/helmd/case' + caseQuery).then(jsonOr),

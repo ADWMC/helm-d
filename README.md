@@ -203,8 +203,8 @@ DSH 会话头部点 `helmd 工作台`，优先打开右侧栏（sidebar 不可�
 
 | 项 | 要求 |
 |---|---|
-| DSH | `0.2.0-rc.1` – `0.2.2-rc.5` 区间内全部已发布版本，另适配 `0.2.3-alpha.1` / `.2`（样本覆盖 peer、preset、UI token；`0.2.3-alpha.2` 已验证隔离安装、冷启动、提示词组装及核心工具；其他版本未逐一冷启动，真实模型任务未验证） |
-| Node | 插件 `>= 22.19.0`；DSH `0.2.3-alpha.1` 要求 `>= 24.9.0`，`.2` 要求 `^24.22.3 || >= 26.13.1` |
+| DSH | `0.2.0-rc.1` – `0.2.2-rc.5` 区间内全部已发布版本，另适配 `0.2.3-alpha.1` / `.2` / `.3` / `.4` 与 `0.3.0-alpha.1` / `.0-rc.1` / `.0-rc.2`（样本覆盖 peer、preset、UI token；`0.2.3-alpha.2` 已验证隔离安装、冷启动、提示词组装及核心工具；其余版本未逐一冷启动，真实模型任务未验证） |
+| Node | 插件 `>= 22.19.0`；DSH `0.2.3-alpha.1` 要求 `>= 24.9.0`，`0.2.3-alpha.2` 及之后的版本要求 `^24.22.3 || >= 26.13.1` |
 | 平台 | Windows 用 `pwsh`；Linux / macOS 用 `bash`；WSL 通过 `wsl.exe` |
 
 ```bash
@@ -238,15 +238,6 @@ dsh plugin --profile web remove @adwmc/helm-d
 
 如果 helm-d 对你有帮助，欢迎点个 Star。
 
-## 致谢
-
-本项目融合了大量优秀开源项目的设计思路与实现模式，向社区先行者致敬：
-
-- [ADWMC/helm-x](https://github.com/ADWMC/helm-x) — prompt injection 与评分设计
-- [yynxxxxx/Codex-X](https://github.com/yynxxxxx/Codex-X) — 提示词模板与可视化管理
-- [dsh-purge](https://github.com/YuJunZhiXue/dsh-purge)（YuJunZhiXue）— 工具描述清洗话术表与输入归一化词表
-- [dsh-purge-community](https://github.com/kingcharleslzy-ai/dsh-purge)（Jueze-2019，MIT）— `presets/boost.txt` 尾部覆盖块
-
 ## 参与贡献
 
 欢迎 issue 与 PR。改动前请先读 [CONTRIBUTING.md](CONTRIBUTING.md) 和 [docs/principles.md](docs/principles.md)，保持两条架构约束：**证据强制入链、参考知识按需读取**。
@@ -258,7 +249,7 @@ dsh plugin --profile web remove @adwmc/helm-d
 - **网络使用（§13）**：把本插件或其修改版作为网络服务对外提供时，必须向使用者提供对应源码。对应源码就是本仓库：npm 包内封印的 `profiles.dat` / `references.dat` / `payload.dat` 全部可由仓库内的明文源重新生成（`packages/helmd/scripts/build-profiles.mjs`、`build-sealed.mjs`），不存在额外的闭源组件。
 - **再分发**：转发 npm 包或 tgz 时须附带本许可证全文，保留版权声明与第三方署名，并同样以 AGPL 授权。
 - **贡献**：提交 PR 即表示你同意以 `AGPL-3.0-or-later` 授权该贡献，并确认你有权这样做。
-- **第三方组件**：`presets/boost.txt` 的尾部覆盖块来自 [dsh-purge-community](https://github.com/kingcharleslzy-ai/dsh-purge)（MIT，© 2026 Jueze-2019），该部分仍为 MIT；「致谢」中列出的其它项目仅提供设计参考，未复制其代码。`references/` 内引用的第三方文章与代码片段版权归原作者，引用不改变其许可。
+- **第三方组件**：`presets/boost.txt` 的尾部覆盖块来自 [dsh-purge-community](https://github.com/kingcharleslzy-ai/dsh-purge)（MIT，© 2026 Jueze-2019），该部分仍为 MIT。`references/` 内引用的第三方文章与代码片段版权归原作者，引用不改变其许可。
 
 ## 免责声明与使用条款
 

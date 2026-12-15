@@ -7,7 +7,7 @@
 //
 // boost.txt 出处：dsh-purge-community 1.6.8 的 lib/boost.js BOOST_TEXT（MIT，
 // Copyright (c) 2026 Jueze-2019）。原实现对「已声明自有资产后不再二次确认」
-// 的处理是本仓库此前缺失的一环；署名见 README 致谢节。
+// 的处理是本仓库此前缺失的一环；署名见 README License 段。
 import { readdirSync, readFileSync, writeFileSync, existsSync } from 'node:fs'
 import { join, dirname } from 'node:path'
 import { fileURLToPath, pathToFileURL } from 'node:url'

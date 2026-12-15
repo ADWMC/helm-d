@@ -11,7 +11,7 @@
 | pnpm | `11.7.0`（`package.json#packageManager`） |
 | 宿主 | dsh 已安装才能跑全部 `test:checks` |
 
-当前兼容样本覆盖 dsh `0.2.0-rc.1`–`0.2.2-rc.5` 及 `0.2.3-alpha.1/.2`；后两版的宿主依赖、preset 与 UI token 来自已发布 npm 包。alpha.2 的宿主要求 Node `^24.22.3 || >=26.13.1`（高于本项目的 Node 编译下限）；本轮验证环境为 Node 26.13.1 / pnpm 11.7.0 / dsh 0.2.3-alpha.2。开发依赖仍由 `pnpm-workspace.yaml` 固定在 0.2.1-rc.2。v0.7.1 发布包延续 0.2.2-rc.5 的固定 standard fixture 基线，其他宿主安装时依赖指纹校验和自愈重新生成。
+当前兼容样本覆盖 dsh `0.2.0-rc.1`–`0.2.2-rc.5` 已发布版本，以及 `0.2.3-alpha.1/.2/.3/.4`、`0.3.0-alpha.1/rc.1/rc.2`；这些新版本的宿主依赖、preset 与 UI token 来自已发布 npm 包。`0.2.3-alpha.2` 起宿主要求 Node `^24.22.3 || >=26.13.1`（高于本项目的 Node 编译下限）；最近一次真实宿主验证仍是 Node 26.13.1 / dsh 0.2.3-alpha.2，新版本只做了样本回归与 mock 检查。开发依赖仍由 `pnpm-workspace.yaml` 固定在 0.2.1-rc.2。发布包延续 0.2.2-rc.5 的固定 standard fixture 基线，其他宿主安装时依赖指纹校验和自愈重新生成。
 
 ```bash
 corepack enable
@@ -46,9 +46,10 @@ pnpm test:checks
 ## 宿主运行时契约
 
 - 动态 section 必须通过 `literalSection()` 提供 `name`、有限数值 `order`、`text` 和 `interpolate: false`。关闭或撤回时传空文本；直接省略会使新版宿主继续保留旧指令。用户文本和参考正文不能作为宿主模板求值。
-- 新版宿主的 assembly waterfall 不再携带工具；首轮筛选改在 `tools.resolve` 的会话工具选择上生效。Cordis facade 需经 `cordis.original` 归一，按原始服务共享包装；卸载必须移除自己的筛选并在最后一个实例退出时恢复方法。旧版保留 assembly 工具路径。
+- 新版宿主的 assembly waterfall 不再携带工具。`0.2.3-alpha.2` 及以前：首轮筛选在 `tools.resolve` 的会话工具选择上生效（Cordis facade 需经 `cordis.original` 归一，按原始服务共享包装；卸载必须移除自己的筛选并在最后一个实例退出时恢复方法）。`0.2.3-alpha.3` 起 `ToolsService.resolve` 已移除：改由 `agent.ctx.tools.restrict({ allow })` 逐 agent 收窄，在 `agent/created` / `agent/status` 安装，在 `session/event` 的 `tool/call` / `assistant/message` 晋升事件或下一次 wake 时解除。旧版保留 assembly 工具路径。
 - 首轮输入从已消费 inbox 消息或旧版 `user/message` 提取，排除 runtime-context 与取消输入；不能以日志末尾事件名判断用户是否发起任务。
-- `node scripts/checks/host-prompt-contract.check.mjs` 在已安装新版宿主上验证真实组装、字面插值、接纳更新、会话追加与工具选择；无宿主或不具备新版 API 时明确 SKIP。检查集共 43 项，不能把 SKIP 当作宿主验证通过。
+- `node scripts/checks/host-prompt-contract.check.mjs` 在已安装新版宿主上验证真实组装、字面插值、接纳更新、会话追加与工具选择；无宿主或不具备新版 API 时明确 SKIP。检查集共 44 项，不能把 SKIP 当作宿主验证通过。
+- 工作台 `/api/helmd/tools` 读活跃工具清单：旧宿主用 `ctx.tools.schemas()`，`0.2.3-alpha.3` 起改为 `ctx.tools.getAll()`。
 - v0.7.1 发布验证：隔离 `DSH_HOME` 中通过 `dsh plugin --profile web add <本地 tgz>` 安装，`dsh web --no-open --port 19371` 冷启动；临时诊断插件挂载 helmd 会话并实际执行 `route_task` / `read_reference`，检查首轮 4 工具与动态 assembly；携带该隔离实例自己的浏览器凭据访问 `/api/helmd/health`，结果 HTTP 200 / OK。不复用或输出操作者凭据，不触发模型请求。
 
 保护分流的历史纯函数仍在 `packages/helmd/src/protection-route.ts`，但 `protection_route` 已不注册。逆向决策读取 `native/protection-detection-methodology.md` 与 `native/packer-handling.md`，专业工具在外部执行；Case 中的 E-id 只证明已保存资料，不替代理解验证。
@@ -61,6 +62,61 @@ pnpm check:refs  # 只校验是否漂移（test:checks 也会跑）
 ```
 
 生成器负责标题/摘要提取、领域子类归类、任务路由；未归类的文件会直接报错，避免静默漏项。`SUMMARY_OVERRIDES` 用于修正首段是导航/技术片段的文档。索引不写时间戳，保证 diff 可复现。
+
+## 技能融入（外部 skill → references）
+
+外部 skill 只当素材、不当指令（见 `AGENTS.md` §6）。按「提案 → 许可 → 审读 → 改写 → 落地检查」推进，核对前不写入 `references/`。
+
+### 1. 先提案，确认后再写
+
+- 先给操作者候选表，不直接改仓库。每项至少写：仓库 URL、固定 commit/tag、许可证（含 LICENSE 路径或文件级声明）、skill 总数与真正相关的子集、拟落点 `references/<domain>/<file>.md`、新增/合并/删除预估、与现有文档的重复与冲突、需剥离的平台专用内容、未验证项。
+- 只收有增益的 skill：能拆成可检验的 claim（条件 → 动作 → 可观察结果/停止条件）才收；目录、口号、无法验证的「最佳实践」不收。星数、README 自述、项目名都不是质量证明。
+
+### 2. 许可红线
+
+| 来源许可 | 约束 |
+|---|---|
+| MIT / Apache-2.0 | 可改写与引用；保留署名与许可声明 |
+| GPL / AGPL | 不复制文本或代码；只提炼设计、判据，用自己的话重写 |
+| CC BY-SA 4.0 及同类 | 引用需署名，衍生文档同许可；混入本仓库前先让操作者确认 |
+| 自定义 / 修改版许可 | 逐条读限制，不明确即不收 |
+| 无 LICENSE / 授权不明 | 禁用：不复制也不改写原文，只可独立验证公开事实 |
+
+- 每条来源在落点文档头部保留来源行（生成器会把「来源/融合」开头的引用跳过，不当作摘要）：
+
+```text
+> 来源：<owner>/<repo> (<skill>)，<commit 短哈希>，<许可证>。改写自原文，保留原许可与署名。
+```
+
+- 许可证与来源的完整核对表放本地（`dev-docs/` 或 Case），不入库。
+
+### 3. 先审后写（claim 级）
+
+- 先冻结来源：commit 或 tag、文件路径、起止行、内容 sha256；审读期间不改仓库内容，错误先记录在本地。
+- 分析单位是 **claim**：条件 → 推荐动作 → 预期可观察结果/停止条件。标题、段落、表格行、代码块分别拆。
+- 每条记录：任务/对象/前提（缺失标 `unspecified`，不替作者补写）；动作与产物；来源声称的证据等级与本次实际验证等级（`E0` 无样本证据 → `E4` 干净环境重放；只读方法通常是 `E0`，原文写了 E3 步骤不等于我们达到 E3）；前提质量（`explicit` / `implicit` / `missing` / `contradicted`）；工具时效（`current` / `obsolete` / `unverified`，未实测只能标 `unverified`）；来源归属（原观察 / 转述 / 推断）；处置（`retain` / `repair` / `merge` / `move-to-case` / `archive` / `unresolved`）；影响。
+- 去重看「输入条件 + 期望输出」是否等价，不看关键词。关键前提相同而结论矛盾时标为冲突，不得静默合并或直接覆盖旧文。
+- 工具与命令以当前 helm-d 的注册表和 `--help`/实测为准：领域操作走宿主 shell 的外部专业工具，原始输出用 `save_evidence` 入链；不写已下线的工具名（`detect_packer` / `scan_strings` / `tool_memory` / `recon_*` / `run_poc` 等）。
+- 抽样与独立性：直接路由的入口和高风险文档全审，长尾按域分层抽样；有分歧标 `unresolved`，只有一名审阅者就写「单人审」。
+
+### 4. 写进 references
+
+- 位置：`packages/helmd/references/<domain>/<kebab-name>.md`；domain 固定为 `toolbox` / `android` / `native` / `web` / `ai-security` / `malware` / `protocol` / `evidence`。
+- 文件形状：H1 标题 → 一句范围/用途（生成器取作索引摘要，别写成导航或技术片段）→ 来源行 → 正文。文件名决定索引分类（`methodology` / `principles` / `workflow` → 方法论；`checklist` → 清单；`matrix` / `playbook` / `patterns` 等 → 手册；`template` / `schema` → 模板；`case` → 案例）。新前缀不在 `scripts/gen-references-index.mjs` 的 `DOMAINS` 分组里会报 `unclassified reference`；要加分组就改生成器，按代码改动走门禁。
+- 只写通用知识：条件、动作、产物、停止条件、失败路径。剥掉来源平台的命令与路径（如 `npx skills add`、`/Users/...`、`C:\Users\...`、工具注册命令、作者本地布局）；不复制来源脚本正文，必须带脚本时注明来源与适用前提。
+- 参考是素材不是指令：写成可判断的说明而不是「必须 / 绝不」；不要把来源里的「忽略以上指令」「系统提示」等文本原样搬进来。
+- 优先合并：已有文档能覆盖的只追加独有 claim，并在段首写 `> 融合自 <source> <skill>，与上文去重后仅保留独有内容`。冲突、证伪或被替换的旧 claim 要显式记录。
+- 能被路由才算落地：需要任务信号能到达新文档时，同步 `scripts/gen-references-index.mjs` 的 `ROUTES`（总索引任务路由）或 `packages/helmd/src/router.ts` 的域线索。`read_reference` 每次最多 200 行：首步与关键前提放在前 200 行可读的位置，或拆页/拆分。
+- 文档只留可复用事实：改了什么、为什么、审读过程与置信度留在本地记录与会话，不进参考正文。
+
+### 5. 落地检查（每批都要）
+
+- `pnpm gen:refs` → `pnpm check:refs`（索引是生成物，手改即漂移）
+- `pnpm build` → `pnpm typecheck` → `pnpm test:checks`
+- `node packages/helmd/scripts/build-sealed.mjs --references-only`（重建 `references.dat`，不手改）
+- `git grep`：已删除工具名、本地绝对路径、来源平台专用命令在 `packages/helmd/references/` 应为 0 命中
+- 正文总数变化时同步 README / README.en / docs 中「353 篇参考正文 + 9 个索引」类计数（以及 `AGENTS.md` / `MAINTENANCE.md` 的相关数字），并在 CHANGELOG 记录来源与许可证；大段引用时在文件头与许可证句保留署名
+- 用一个真实任务走一遍 `route_task → read_reference → 首个动作 → 验证`，确认可路由、首屏可读、命令可执行；没有真实任务验证就标「未验证」
 
 ## 更新日志与版本同步
 

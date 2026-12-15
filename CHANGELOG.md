@@ -9,6 +9,37 @@
 > - `v0.1.4` 从未创建（tag / release / 本日志均无），版本线从 0.1.3 直接到 0.1.5。
 > - 2026-11-02 仓库公开历史被压平为单个"初始提交（历史归档）"提交，0.5.2 及更早的 tag 均指向该提交；这些版本的条目日期取自原私有历史，**不可再经 git 核验**，以 GitHub Releases 页面的 `published_at` 为准。
 
+## [Unreleased]
+
+### 移除
+
+- 移除工具描述清洗层（`src/tool-wash.ts` 与 `applyDescriptionWash` 调用）：宿主工具描述不再被改写；`SECURITY.md`、`docs/architecture.md` 同步删除该能力说明。
+- README / README.en 删除「致谢 / Acknowledgements」节；`presets/boost.txt` 的来源署名保留在 License 段与 DISCLAIMER，参考文件头保留自身借鉴来源。
+
+### 文档
+
+- 新增「技能融入」规则（`docs/development.md`）：外部 skill 按「先提案 → 许可红线 → claim 级先审后写 → 写进 references → 落地检查」流程处理；许可按 MIT / Apache-2.0、GPL / AGPL、CC BY-SA、自定义、无许可分档；记录来源行、E0–E4 证据等级、前提质量与处置；落地检查涵盖 `gen:refs` / `check:refs`、`references.dat` 重封、已下线工具名与本地路径清零、计数同步与真实任务路由验证。`AGENTS.md` §12.4 与 `CONTRIBUTING.md` §5 已加指向。
+
+### 适配
+
+- **支持 dsh `0.2.3-alpha.3/.4` 与 `0.3.0-alpha.1/rc.1/rc.2`**：宿主样本 21 → 26（新增 1 份 standard fixture、2 份 token 契约 fixture，现为 10 份唯一 standard / 9 份唯一 token 契约）。
+- **peer 范围**：`dsh-settings` / `dsh-tools` 扩到 `0.2.3` 线与 `0.3.0` 线（`<0.2.4-0` / `<0.3.1-0`）；`cordis` 补 `>=4.2.0-alpha.2 <4.2.0`；`schemastery` 补 `>=3.20.0-alpha.2 <3.20.0`。
+- **首轮工具锚定适配 dsh 0.2.3-alpha.3+**：这些宿主的 `ToolsService.resolve` 已移除，改由 `agent.ctx.tools.restrict({ allow })` 逐 agent 收窄首轮工具集，在 `tool/call` / `assistant/message` 晋升事件后解除；`agent/created`、`agent/status`、`session/event` 三条路径都覆盖，旧宿主继续走 `tools.resolve` 包装。新增 `bootstrap-restrict` 检查（检查集 43 → 44 项）。
+- `peer-range` 检查的区间外样例改为 `0.2.4-alpha.1` / `0.2.4` / `0.3.1-alpha.1` / `0.3.1` / `0.4.0`，并断言 `0.3.0` 标准指纹与 `0.2.3-alpha.2` 不同。
+- 工作台 `GET /api/helmd/tools` 兼容 0.3.0 的 `tools.getAll()`（旧宿主仍走 `schemas()`），修复新宿主工具列表 500；在宿主提供 `agents` 服务时按当前会话 agent（或最近 live agent）取作用域内工具，`/api/helmd/tools` 请求带 `sessionId`。`api-routes` 检查新增无 `schemas()` 回退与 agent 作用域两条用例。健康自愈提示与注释中的首轮工具锚定同步为 4 工具。
+- 宿主 standard 定位新增从运行中 CLI 入口（`process.argv[1]` 的 `@deepseek-ai/dsh` 包树）探测相邻 `dsh-web-app` / `dsh-agent-presets`，覆盖 npm-flat 与 pnpm 虚拟 store 布局；自愈子进程显式传入已定位的 `DSH_HOST_STANDARD_YML`。
+- `scripts/repack.ps1` 的 `npm run build` 改用 `Push-Location` / `Pop-Location`，脚本结束时调用方当前目录保持在仓库根。
+- **未验证**：新版本仅做 npm 发布包的 peer / preset / token 样本回归，未做隔离 profile 冷启动与真实模型端到端。
+
+### 验证
+
+- `pnpm build` / `pnpm typecheck` 通过；`pnpm test:checks` 无宿主环境为 36 PASS + 8 SKIP，在本地安装的 dsh `0.2.3-alpha.2` 与 `0.3.0-rc.2` 宿主包上均为 44/44 PASS（`0.3.0` 上 `host-prompt-contract` 的两项 `Session.create` 断言显式跳过，改为真实 `restrict` 路径检查）。
+- 真实 `0.3.0-rc.2` 宿主类（`ToolsService` / `ToolStep` / `dsh-scope`）冒烟：首轮只可见 4 个锚定工具，晋升后恢复全量目录，另一个 agent 不受限制。
+
+### 工具
+
+- toolbox catalog 新增 `sedict`（SocialEngineeringDictionaryGenerator，MIT，manual）：单文件 HTML 社会工程学密码字典生成器；上游没有 GitHub Release，条目只给克隆 + 浏览器打开说明，不代装。
+
 ## [0.7.2] — 2026-12-14（证据链修复 · gpt-6x 移除 · references 对齐）
 
 ### 支持

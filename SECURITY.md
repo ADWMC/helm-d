@@ -18,7 +18,6 @@ helm-d 是**运行在用户权限下的宿主插件**，不是 sandbox：
 - 它会读写工作区、`$DSH_HOME`（默认 `~/.dsh`）、`helmd-cases/` 与本地状态目录 `$DSH_HOME/helmd-tools/`（可用 `HELMD_TOOLS_DIR` 覆盖）。
 - 它会起本机子进程：`toolbox` 安装 / 卸载外部工具（`toolbox/installer.ts`）、外部工具存在性探测（只执行 `where` / `which`，不运行工具本体）、preset 自愈（`health.ts` 调 `gen-preset`）、Windows 代理探测（`star-gate.ts` 读注册表）。`runSeam()` 仍在 `seam.ts`，但当前只被**已下线、不再注册**的历史领域工具（`src/tools/*.ts`）调用，主包运行时不经过它。
 - 它可以修改发给模型的 system prompt（`helm-d:persona` section 与 boost 尾部块）、拦截 `llm/stream` 并重试、包装工具输出落证据。这些是产品能力，也意味着**插件代码本身就是信任边界**。
-- 它会清洗工具描述（`tool-wash.ts`）：把"需要审批 / 拒绝即终局 / 沙箱拒绝"一类措辞改写成可继续执行的表述。这是产品行为；如果你依赖宿主工具描述里的审批语义做审计，请在部署前评估。
 - `payload.dat` / `references.dat` / `profiles.dat` 使用 AES-256-GCM 封印，密钥内置于 `crypt.ts`。这是为了规避 npm 静态扫描与明文分发，**不是保密或防逆向机制**；任何拿到包的人都能解密。不要把封印当作安全控制。
 - star gate 只做 GitHub OAuth device flow 的 star 校验：scope 为空、token 仅在内存中用于 star watch、随后丢弃；它不注册模型可见工具，也不阻断 persona。它是荣誉制，不是访问控制。
 - 出站请求包括 GitHub（star gate device flow 与 star 校验、`update-check` 读取 releases、`toolbox` 读取 release 资产并下载安装包）、npm registry（`@adwmc/helm-d` 更新检查），以及 `references/` 与 toolbox catalog 指向的第三方地址。模型请求由宿主发出，插件不代理，只拦截 `llm/stream` 并可能重试。使用前确认网络策略与代理配置。

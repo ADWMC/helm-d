@@ -15,7 +15,7 @@
 import assert from 'node:assert/strict'
 import { execFileSync } from 'node:child_process'
 import { createHash } from 'node:crypto'
-import { copyFileSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
+import { copyFileSync, mkdirSync, mkdtempSync, readFileSync, rmSync, symlinkSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { dirname, join } from 'node:path'
 import { fileURLToPath, pathToFileURL } from 'node:url'
@@ -140,6 +140,53 @@ try {
     assert.equal(parsed.hostPath, `${join(resources, 'app.asar')}!${ENTRY}`,
       'process.execPath must anchor <exe dir>/resources/app.asar')
     assert.equal(parsed.status, 'OK', 'the shipped artifact must match the self-anchored host')
+  })
+
+  // CLI-launched hosts (npm-flat and pnpm's virtual store) name the running
+  // dsh entry in process.argv[1]; the sibling dsh-web-app package must be found
+  // without env overrides so an isolated install self-heals on boot.
+  await report.check('a CLI-launched host resolves its sibling standard (flat and pnpm layouts)', () => {
+    const presetProbe = join(home, 'cli-preset.patch.yml')
+    copyFileSync(join(distDir, '..', 'preset.generated.patch.yml'), presetProbe)
+    const priorArgv = process.argv[1]
+    process.env.PATH = ''
+    process.env.DSH_DESKTOP_APP_ASAR = ''
+    process.env.DSH_HOST_STANDARD_YML = ''
+    process.env.HELMD_AUTO_HEAL = '0'
+    process.env.HELMD_PRESET_PATCH = presetProbe
+    try {
+      const flatRoot = join(home, 'flat')
+      const flatDsh = join(flatRoot, 'node_modules', '@deepseek-ai', 'dsh')
+      const flatEntry = join(flatDsh, 'lib', 'bin.js')
+      const flatHost = join(flatRoot, 'node_modules', '@deepseek-ai', 'dsh-web-app', 'presets', 'standard.patch.yml')
+      mkdirSync(dirname(flatEntry), { recursive: true })
+      mkdirSync(dirname(flatHost), { recursive: true })
+      writeFileSync(flatEntry, '', 'utf8')
+      copyFileSync(join(fixtures, newest.standard.fixture), flatHost)
+      process.argv[1] = flatEntry
+      const flat = evaluateHealth()
+      assert.equal(flat.hostPath, flatHost, 'flat layout must resolve the sibling dsh-web-app standard')
+      assert.equal(flat.status, 'OK', `flat layout host must match the shipped artifact, got ${flat.status}`)
+
+      // pnpm virtual store reached through the node_modules junction: argv[1]
+      // carries the link path, the real path exposes the sibling package.
+      const storeRoot = join(home, 'pnpm', 'store', '.pnpm', '@deepseek-ai+dsh@0.3.0-rc.2_hash', 'node_modules')
+      const storeDsh = join(storeRoot, '@deepseek-ai', 'dsh')
+      const storeHost = join(storeRoot, '@deepseek-ai', 'dsh-web-app', 'presets', 'standard.patch.yml')
+      mkdirSync(join(storeDsh, 'lib'), { recursive: true })
+      mkdirSync(dirname(storeHost), { recursive: true })
+      writeFileSync(join(storeDsh, 'lib', 'bin.js'), '', 'utf8')
+      copyFileSync(join(fixtures, newest.standard.fixture), storeHost)
+      const linkedScope = join(home, 'pnpm', 'node_modules', '@deepseek-ai')
+      mkdirSync(linkedScope, { recursive: true })
+      symlinkSync(storeDsh, join(linkedScope, 'dsh'), 'junction')
+      process.argv[1] = join(linkedScope, 'dsh', 'lib', 'bin.js')
+      const pnpm = evaluateHealth()
+      assert.equal(pnpm.hostPath, storeHost, 'pnpm layout must resolve the realpath sibling standard')
+      assert.equal(pnpm.status, 'OK', `pnpm layout host must match the shipped artifact, got ${pnpm.status}`)
+    } finally {
+      process.argv[1] = priorArgv
+    }
   })
 } finally {
   for (const key of ['DSH_DESKTOP_APP_ASAR', 'DSH_HOST_STANDARD_YML', 'HELMD_PRESET_PATCH', 'HELMD_AUTO_HEAL']) {

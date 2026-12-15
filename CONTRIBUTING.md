@@ -61,6 +61,7 @@ node scripts/verify-pack.mjs --require-sealed
 | persona / preset | `profiles/ds4.1f.md`、`persona.txt`（仅 sanity）、生成物、README 多破甲表 |
 | 打包白名单 | `README.en.md` Publishing、`MAINTENANCE.md` §8、`verify-pack.mjs` |
 | 开发命令 | `docs/development.md`、本文件、CI workflow |
+| 外部 skill 融入 references | `docs/development.md` 的「技能融入」：先提案、许可红线、claim 级审读、`gen:refs` + `references.dat`、计数与署名同步 |
 
 ## 6. AI 辅助贡献
 

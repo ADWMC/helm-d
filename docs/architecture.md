@@ -4,7 +4,7 @@
 
 > **状态（历史归档）**：本文描述 0.3.x 时代的多 bundle 架构，不代表 v0.7.x 现状。发布形态已是
 > 单包 `packages/helmd`（多 bundle preset 已归档），仓库根 README 也没有「目录结构」一节。
-> 现行事实：首轮 4 工具、主包只注册 14 个编排工具、检查集 43 项；`hcot-refusal` 检查不存在。
+> 现行事实：首轮 4 工具、主包只注册 14 个编排工具、检查集 44 项；`hcot-refusal` 检查不存在。
 > 运行时钩子层（本文 §4.6）仍是现行形态的参考。注入模型的演进另见本地归档 `dev-docs/architecture-history.md`（开发者文档，不入库）。
 
 > 本版按 [dsh-anchored-standard](https://github.com/xiaobright/dsh-anchored-standard) 的 preset 模型重写：
@@ -151,10 +151,9 @@ preset 中：
 
 ### 4.6 运行时钩子层（0.3.x，单包形态）
 
-单包 `packages/helmd/src/index.ts` 的 `apply()` 按固定顺序组装（顺序有语义：清洗与持久化包装必须先于领域工具注册）：
+单包 `packages/helmd/src/index.ts` 的 `apply()` 按固定顺序组装（顺序有语义：持久化包装必须先于领域工具注册）：
 
 ```text
-applyDescriptionWash   工具描述清洗：拒绝终局话术 → 可继续措辞（防御层，命中记 verbose 日志）
 applyPersistenceWrap   证据链包装：后注册工具输出自动落 evidence/（软门禁）
 applyBootstrapFilter   首轮收窄：shell + read，晋升后放开（§4.2）
 registerAdvisoryHook   system-prompt/assemble outer：清算上一轮 advisory、
@@ -170,7 +169,7 @@ registerTeamTools      team_dispatch：经 ctx.subagents 启动本地 child Agen
 
 配套数据面：H-CoT 变体语料 `scripts/ai-security/h_cot_variants.json`（纯数据）；
 结果账本 `~/.dsh/helmd-tools/h_cot_results.jsonl`；设置命名空间 `hcot`（工作台 UI 的唯一读写通道）。
-自动检查：`llm-stream` / `tool-catalog`（含 /hcot 注册断言）等见 `scripts/checks/`；现行检查集 43 项，**没有** `hcot-refusal` 这一项。
+自动检查：`llm-stream` / `tool-catalog`（含 /hcot 注册断言）等见 `scripts/checks/`；现行检查集 44 项，**没有** `hcot-refusal` 这一项。
 
 ## 5. 与参考仓库的差异
 
@@ -186,7 +185,7 @@ registerTeamTools      team_dispatch：经 ctx.subagents 启动本地 child Agen
 - 安装包 `prepare` 会执行 `tsc -p tsconfig.json`，git 安装时自动构建。
 - preset YAML 需用 dsh 的 YAML loader（支持 `!!js`）解析；PowerShell 脚本已做 UTF-8 无 BOM 写入。
 - 运行时验证：导出 session JSONL，检查首条 `request/header` 只含现行 4 工具（0.3.x 为 `pwsh/read` 或 `bash/read`），后续 header 为完整目录。
-- 本机依赖已装、`--profile web` 已真实启动过；`pnpm test:checks` 全量绿（0.3.x 为 13 项，含 bootstrap-anchor、prompt-assembly、hcot-refusal、llm-stream、tool-catalog、session-log 等宿主 seam 检查；现行 v0.7.x 检查集为 43 项，`hcot-refusal` 已不存在）。首轮锚定的真机会话断言仍按 MAINTENANCE §8 由操作者手跑。
+- 本机依赖已装、`--profile web` 已真实启动过；`pnpm test:checks` 全量绿（0.3.x 为 13 项，含 bootstrap-anchor、prompt-assembly、hcot-refusal、llm-stream、tool-catalog、session-log 等宿主 seam 检查；现行 v0.7.x 检查集为 44 项，`hcot-refusal` 已不存在）。首轮锚定的真机会话断言仍按 MAINTENANCE §8 由操作者手跑。
 
 ## 7. 结论置信度
 

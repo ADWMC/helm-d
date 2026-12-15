@@ -25,7 +25,7 @@
  */
 import { createHash } from 'node:crypto'
 import { spawnSync } from 'node:child_process'
-import { copyFileSync, existsSync, readFileSync } from 'node:fs'
+import { copyFileSync, existsSync, readFileSync, realpathSync } from 'node:fs'
 import { dirname, join, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import type { Context } from '@deepseek-ai/cordis'
@@ -211,6 +211,33 @@ export function readHostStandardText(located: string): string {
 }
 
 /**
+ * The installed CLI's own package tree: process.argv[1] is the running dsh
+ * entry (e.g. <prefix>/@deepseek-ai/dsh/lib/cli.js). npm-flat installs keep
+ * dsh-web-app beside dsh under the same scope; pnpm's virtual store does too.
+ */
+function hostStandardFromCli(): string | null {
+  const entry = process.argv[1]
+  if (typeof entry !== 'string' || entry === '') return null
+  let entryPath = entry
+  try {
+    entryPath = realpathSync(entryPath)
+  } catch { /* keep the declared path */ }
+  const marker = /^(.*[\\/]@deepseek-ai[\\/]dsh)[\\/]/.exec(entryPath)
+  if (marker === null) return null
+  const pkgRoot = marker[1]
+  const candidates = [
+    join(pkgRoot, 'node_modules', '@deepseek-ai', 'dsh-web-app', 'presets', 'standard.patch.yml'),
+    join(pkgRoot, 'node_modules', '@deepseek-ai', 'dsh-agent-presets', 'presets', 'standard', 'agent.cordis.yml'),
+    join(dirname(pkgRoot), 'dsh-web-app', 'presets', 'standard.patch.yml'),
+    join(dirname(pkgRoot), 'dsh-agent-presets', 'presets', 'standard', 'agent.cordis.yml'),
+  ]
+  for (const candidate of candidates) {
+    if (existsSync(candidate)) return candidate
+  }
+  return null
+}
+
+/**
  * Locate the installed dsh's shipped standard preset without spawning npm
  * (this runs on the session server). Same probe order as scripts/gen-preset.mjs.
  */
@@ -224,6 +251,8 @@ function locateHostStandard(): string | null {
       if (readAsarEntry(archive, entry) !== null) return `${archive}!${entry}`
     }
   }
+  const fromCli = hostStandardFromCli()
+  if (fromCli !== null) return fromCli
   const bases = [
     process.env.APPDATA ? join(process.env.APPDATA, 'npm', 'node_modules') : '',
     '/usr/local/lib/node_modules',
@@ -332,7 +361,7 @@ function rowIds(text: string): string[] {
 /**
  * Structural half of the MAINTENANCE §8 guardrail: everything assertable about the artifact
  * itself, with no session involved. The live half (a restarted host answers the first
- * request with exactly [pwsh, read] on Windows / [bash, read] elsewhere) stays with the
+ * request with exactly the platform shell + read + route_task + read_reference) stays with the
  * operator — it cannot be produced from inside the process that is being asserted.
  */
 export function assertPresetArtifact(deployed: string, hostStandardText: string): { ok: boolean; detail: string } {
@@ -379,7 +408,7 @@ function artifactVerdict(health: HelmdHealth): string {
  * already decided (via {@link shouldRepair}) that writing is allowed; this only performs it
  * and keeps the previous file as `.bak` first.
  */
-function autoHealPreset(): { healed: boolean; verdict: string } {
+function autoHealPreset(hostPath: string): { healed: boolean; verdict: string } {
   const gen = resolveGenerator()
   if (gen === null) return { healed: false, verdict: 'unavailable (no generator)' }
   const target = presetPatchPath()
@@ -392,15 +421,23 @@ function autoHealPreset(): { healed: boolean; verdict: string } {
         // A failed backup must not block the repair; the exit status below still reports it.
       }
     }
+    // The generator has its own discovery order; hand it the standard this
+    // process already located so an argv-only CLI layout still resolves.
+    const env = hostPath !== '' && !hostPath.includes('!')
+      ? { ...process.env, DSH_HOST_STANDARD_YML: hostPath }
+      : process.env
     const res = spawnSync(process.execPath, [gen, '--out', target], {
       encoding: 'utf8',
       timeout: 60_000,
+      env,
     })
     if (res.status !== 0) {
       const why = String(res.stderr || res.error?.message || '').trim().split('\n').slice(-1)[0] ?? ''
       return { healed: false, verdict: `failed (exit ${String(res.status)}${why ? `: ${why}` : ''})` }
     }
-    const anchor = process.platform === 'win32' ? '[pwsh, read]' : '[bash, read]'
+    const anchor = process.platform === 'win32'
+      ? '[pwsh, read, route_task, read_reference]'
+      : '[bash, read, route_task, read_reference]'
     return { healed: true, verdict: `restart dsh and assert the first request is ${anchor} (MAINTENANCE §8)` }
   } catch (e) {
     return { healed: false, verdict: `failed (${(e as Error).message})` }
@@ -503,7 +540,7 @@ export function evaluateHealth(): HelmdHealth {
     first.autoHeal = reportOnlyVerdict(first.status, policy)
     return first
   }
-  const outcome = autoHealPreset()
+  const outcome = autoHealPreset(first.hostPath)
   if (!outcome.healed) {
     first.autoHeal = outcome.verdict
     return first

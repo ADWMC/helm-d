@@ -3,6 +3,8 @@
 // 0.1.2-alpha.4 removed `Session.events`) fails here instead of silently degrading
 // helm-d's hooks to "no events" inside a live session.
 import assert from 'node:assert/strict'
+import { createRequire } from 'node:module'
+import { pathToFileURL } from 'node:url'
 import { loadArtifacts } from './artifacts.mjs'
 import { createReporter, skip } from './reporter.mjs'
 import { event } from './session-event-fixture.mjs'
@@ -15,7 +17,28 @@ const report = createReporter('session-log')
 console.log(`session-log: host=${seam.hostEntry}`)
 
 // 1. Accessor: the current host exposes snapshotEvents() and no longer `events`.
-const session = seam.host.Session.create(seam.host.SessionId('session-probe-seam'), [], undefined, 0)
+let session
+if (typeof seam.host.Session?.create === 'function') {
+  session = seam.host.Session.create(seam.host.SessionId('session-probe-seam'), [], undefined, 0)
+} else {
+  // dsh 0.3.0+: the Session class moved to dsh-session-store and is built from
+  // validated load data (dsh-session-data's ArraySessionData).
+  let storeMod, dataMod
+  try {
+    const hostRequire = createRequire(seam.hostEntry)
+    storeMod = await import(pathToFileURL(hostRequire.resolve('@deepseek-ai/dsh-session-store')).href)
+    dataMod = await import(pathToFileURL(hostRequire.resolve('@deepseek-ai/dsh-session-data')).href)
+  } catch (error) {
+    skip('session-log', `host Session constructor unavailable: ${error.message}`)
+  }
+  const { SessionId, buildSessionHeader, checkSessionLog } = seam.host
+  const id = SessionId('session-probe-seam')
+  const header = buildSessionHeader(id)
+  const log = checkSessionLog(id, header, [], 0, 'snapshot')
+  const data = new dataMod.ArraySessionData(log, {})
+  session = storeMod.Session.fromData(data, { mode: 'create' })
+  session.append('turn/start', { turn: 1 })
+}
 await report.check('host Session exposes snapshotEvents()', () => {
   assert.equal(typeof session.snapshotEvents, 'function')
 })

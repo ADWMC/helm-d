@@ -161,11 +161,43 @@ export function registerHelmdApi(ctx: Context, getHealth?: () => unknown): void 
   get(`${ROUTE_BASE}/update`, () => checkForUpdate())
 
   // Dynamic tool list from the live ctx.tools registry.
-  // schemas() is ToolRuntime's public enumeration of the global view; the
-  // layer fields behind it are private and hold the host's shadowing rules.
-  get(`${ROUTE_BASE}/tools`, () => {
-    const tools = (ctx as any).tools as { schemas(): Array<{ name: string }> }
-    return tools.schemas().map((schema) => schema.name).sort()
+  // 0.2.x enumerates through schemas(); 0.2.3-alpha.3+ exposes only
+  // getAll(scope?). On scoped hosts, prefer the live session's agent view so the
+  // workbench count reflects preset + plugin tools instead of the host-level root.
+  get(`${ROUTE_BASE}/tools`, (req) => {
+    const tools = (ctx as any).tools as {
+      schemas?: (scope?: unknown) => Array<{ name: string }>
+      getAll?: (scope?: unknown) => Array<{ name: string }>
+    }
+    const agents = (ctx as { get?: (name: string) => unknown }).get?.('agents') as
+      | { get?: (id: string) => unknown; list?: () => unknown[] }
+      | undefined
+    const sessionId = queryParam(req, 'sessionId')
+    let agent: unknown
+    try {
+      if (sessionId !== undefined) {
+        if (agents !== undefined && typeof agents.get === 'function') agent = agents.get(sessionId)
+      } else if (agents !== undefined && typeof agents.list === 'function') {
+        const live = agents.list()
+        if (Array.isArray(live) && live.length > 0) agent = live[live.length - 1]
+      }
+    } catch {
+      agent = undefined
+    }
+    const read = (scope: unknown): Array<{ name: string }> => {
+      if (typeof tools.schemas === 'function') return tools.schemas(scope)
+      if (typeof tools.getAll === 'function') return tools.getAll(scope)
+      return []
+    }
+    try {
+      return read(agent).map((schema) => schema.name).sort()
+    } catch {
+      try {
+        return read(undefined).map((schema) => schema.name).sort()
+      } catch {
+        return []
+      }
+    }
   })
 
   // External-tool catalog: bundled entries only (GitHub-verified), plus the

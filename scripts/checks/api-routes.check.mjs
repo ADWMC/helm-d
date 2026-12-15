@@ -78,15 +78,15 @@ apply(makeContext([]))
 
 /** Call a registered handler against a stand-in response. */
 async function call(path, req = {}) {
-  const route = routes.get(`exact\u0000${path}`)
-  assert.ok(route, `route ${path} was not registered`)
+  const route = routes.get(`exact\u0000${path.split('?')[0]}`)
+  assert.ok(route, `route ${path.split('?')[0]} was not registered`)
   const res = {
     statusCode: 0,
     body: '',
     setHeader() {},
     end(chunk) { this.body = chunk },
   }
-  await route.handler(req, res)
+  await route.handler({ url: path, ...req }, res)
   return { status: res.statusCode, payload: JSON.parse(res.body) }
 }
 
@@ -134,6 +134,48 @@ await report.check('GET /tools answers 200, not the injection-guard 500', async 
 await report.check('GET /tools reports the live registry through the public enumeration', async () => {
   const { payload } = await call(`${ROUTE_BASE}/tools`)
   assert.deepEqual(payload.data, [...registered].sort())
+})
+
+await report.check('GET /tools falls back to getAll() when the host exposes no schemas()', async () => {
+  const previous = services.tools
+  services.tools = {
+    register: () => {},
+    getAll: () => registered.map((name) => ({ name })),
+  }
+  try {
+    const { status, payload } = await call(`${ROUTE_BASE}/tools`)
+    assert.equal(status, 200, `got ${status}: ${payload?.error ?? ''}`)
+    assert.deepEqual(payload.data, [...registered].sort())
+  } finally {
+    services.tools = previous
+  }
+})
+
+await report.check('GET /tools reads the agent-scoped view on the scoped-resource host', async () => {
+  const previousTools = services.tools
+  const previousAgents = services.agents
+  services.tools = {
+    register: () => {},
+    getAll: (scope) => (scope === undefined
+      ? [{ name: 'global_tool' }]
+      : [{ name: 'read' }, { name: 'route_task' }, { name: 'pwsh' }]),
+  }
+  services.agents = {
+    get: (id) => (id === 'sid-1' ? { id: 'sid-1' } : undefined),
+    list: () => [{ id: 'sid-1' }],
+  }
+  try {
+    const scoped = await call(`${ROUTE_BASE}/tools?sessionId=sid-1`)
+    assert.equal(scoped.status, 200)
+    assert.deepEqual(scoped.payload.data, ['pwsh', 'read', 'route_task'])
+    const byLatest = await call(`${ROUTE_BASE}/tools`)
+    assert.deepEqual(byLatest.payload.data, ['pwsh', 'read', 'route_task'])
+    const unknown = await call(`${ROUTE_BASE}/tools?sessionId=not-a-session`)
+    assert.deepEqual(unknown.payload.data, ['global_tool'])
+  } finally {
+    services.tools = previousTools
+    services.agents = previousAgents
+  }
 })
 
 for (const name of ['intercept']) {

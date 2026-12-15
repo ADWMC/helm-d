@@ -633,6 +633,17 @@ export const TOOL_CATALOG: ToolCatalogEntry[] = [
     installHint: 'install from wireshark.org or the distro package manager',
     usage: 'tshark -r capture.pcap',
   },
+  {
+    id: 'sedict',
+    name: 'SocialEngineeringDictionaryGenerator',
+    repo: 'https://github.com/zgjx6/SocialEngineeringDictionaryGenerator',
+    category: 'General',
+    purpose: 'Social-engineering password dictionary generator (single-file HTML)',
+    license: 'MIT',
+    kind: 'manual',
+    installHint: 'git clone https://github.com/zgjx6/SocialEngineeringDictionaryGenerator; open index.html (no build step)',
+    usage: 'open index.html in a browser; enter the target personal info fields; export the wordlist',
+  },
 ]
 
 export function catalogEntry(id: string): ToolCatalogEntry | undefined {

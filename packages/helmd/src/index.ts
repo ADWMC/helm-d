@@ -1,6 +1,5 @@
 import type { Context } from '@deepseek-ai/cordis'
 import { applyBootstrapFilter } from './bootstrap.js'
-import { applyDescriptionWash } from './tool-wash.js'
 import { registerAdvisoryHook } from './advisory-hook.js'
 import { registerReferencePreview } from './reference-preview.js'
 import { registerLlmStreamHook } from './llm-stream-hook.js'
@@ -21,9 +20,6 @@ export const inject = ['tools', 'systemPrompt']
 const NATIVE_SHELL = process.platform === 'win32' ? 'pwsh' : 'bash'
 
 export function apply(ctx: Context): void {
-  // Description wash FIRST: normalize any "denial is final" tool wording before
-  // any domain tool registers (defensive layer — current helmd descriptions are clean).
-  const unwash = applyDescriptionWash(ctx)
   // Persistence wrap covers registered tools; Case ledger operations opt out.
   const unwrap = applyPersistenceWrap(ctx)
   try {
@@ -60,7 +56,6 @@ export function apply(ctx: Context): void {
     registerToolboxTools(ctx)
   } finally {
     unwrap()
-    unwash()
   }
 
   // Star gate LAST: the tools service is warm by now, and any gate failure
