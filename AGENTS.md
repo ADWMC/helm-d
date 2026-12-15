@@ -79,7 +79,7 @@
 
 ## 7. 可发现性（按需加载，不预先注入）
 
-- 领域方法、playbook、工具用法与决策树都在 `packages/helmd/references/`（353 篇正文 + 9 个索引）。
+- 领域方法、playbook、工具用法与决策树都在 `packages/helmd/references/`（379 篇正文 + 9 个索引）。
 - 需要具体技术、规则或工作流时，用 `skill_catalog` 选域、`read_reference` 读文档，而不是假设；索引是生成物，不要手改。
 - 按需读取，不把整本知识库塞进上下文，控 token。
 - 参考不替模型下结论；读完由模型自主判断是否适用、如何执行。

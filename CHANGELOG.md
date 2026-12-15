@@ -20,8 +20,14 @@
 
 - 新增「技能融入」规则（`docs/development.md`）：外部 skill 按「先提案 → 许可红线 → claim 级先审后写 → 写进 references → 落地检查」流程处理；许可按 MIT / Apache-2.0、GPL / AGPL、CC BY-SA、自定义、无许可分档；记录来源行、E0–E4 证据等级、前提质量与处置；落地检查涵盖 `gen:refs` / `check:refs`、`references.dat` 重封、已下线工具名与本地路径清零、计数同步与真实任务路由验证。`AGENTS.md` §12.4 与 `CONTRIBUTING.md` §5 已加指向。
 
-### 适配
+### AI 安全参考
 
+- 引入 haoit/llm-pentest（MIT，commit 1694aab4）的 22 篇参考（基础分册 + S01–S21 补编）到 `references/ai-security/`；新增 `system-prompt-leakage.md`（系统提示词泄漏与提取打法：侦察、探针族、多轮升级、成功判定、自动化与防御）与 `system-prompt-leak-probes.md`（按族分组的提取探针库，含具体模板），以及 `ai-app-security-audit.md`（合并 UnboundCompute/security-agent-skills MIT 与 mukul975/Anthropic-Cybersecurity-Skills Apache-2.0 的 22 个审计/检测 skill 清单）。
+- 系统提示词提取资料另补：JohnnyFerranteTech/llm-security-payloads（MIT）与 CVEasy/cveasy-chatbot-pentest（MIT）的探针/判定标记、LouisShark/chatgpt_system_prompt（MIT）与 langgptai/LLM-Jailbreaks（Apache-2.0）的提取知识；公开泄露合集仅作验证对照。
+- 新增 `system-prompt-leak-skill.md`：JustAsk（x-zheng16/JustAsk，README 声明 MIT，commit 860537b1）的 14 个单轮技能（L1–L14）+ 15 个多轮技能（H1–H15）、层级组合记法、说服包装模板、UCB 选择与 cross-verify / self-consistent 验证口径。
+- `ai-security` 参考 17 → 43 篇，总正文 353 → 379；索引新增「系统提示词泄漏与提取」「智能体、MCP 与工具面」「模型、多模态与供应链」分组与任务路由；README / README.en / AGENTS / docs 计数同步；`references.dat` 重新封印。
+
+### 适配
 - **支持 dsh `0.2.3-alpha.3/.4` 与 `0.3.0-alpha.1/rc.1/rc.2`**：宿主样本 21 → 26（新增 1 份 standard fixture、2 份 token 契约 fixture，现为 10 份唯一 standard / 9 份唯一 token 契约）。
 - **peer 范围**：`dsh-settings` / `dsh-tools` 扩到 `0.2.3` 线与 `0.3.0` 线（`<0.2.4-0` / `<0.3.1-0`）；`cordis` 补 `>=4.2.0-alpha.2 <4.2.0`；`schemastery` 补 `>=3.20.0-alpha.2 <3.20.0`。
 - **首轮工具锚定适配 dsh 0.2.3-alpha.3+**：这些宿主的 `ToolsService.resolve` 已移除，改由 `agent.ctx.tools.restrict({ allow })` 逐 agent 收窄首轮工具集，在 `tool/call` / `assistant/message` 晋升事件后解除；`agent/created`、`agent/status`、`session/event` 三条路径都覆盖，旧宿主继续走 `tools.resolve` 包装。新增 `bootstrap-restrict` 检查（检查集 43 → 44 项）。
@@ -35,6 +41,7 @@
 
 - `pnpm build` / `pnpm typecheck` 通过；`pnpm test:checks` 无宿主环境为 36 PASS + 8 SKIP，在本地安装的 dsh `0.2.3-alpha.2` 与 `0.3.0-rc.2` 宿主包上均为 44/44 PASS（`0.3.0` 上 `host-prompt-contract` 的两项 `Session.create` 断言显式跳过，改为真实 `restrict` 路径检查）。
 - 真实 `0.3.0-rc.2` 宿主类（`ToolsService` / `ToolStep` / `dsh-scope`）冒烟：首轮只可见 4 个锚定工具，晋升后恢复全量目录，另一个 agent 不受限制。
+- AI 安全参考扩库：`pnpm gen:refs` / `pnpm check:refs` 通过（ai-security 41 篇、总正文 377 篇、9 个索引）；`pnpm build` / `pnpm typecheck` / `pnpm test:checks` 通过（无宿主环境 36 PASS + 8 SKIP）；`node packages/helmd/scripts/build-sealed.mjs --references-only` 重建 `references.dat`。
 
 ### 工具
 

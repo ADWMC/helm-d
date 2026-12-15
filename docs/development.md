@@ -115,7 +115,7 @@ pnpm check:refs  # 只校验是否漂移（test:checks 也会跑）
 - `pnpm build` → `pnpm typecheck` → `pnpm test:checks`
 - `node packages/helmd/scripts/build-sealed.mjs --references-only`（重建 `references.dat`，不手改）
 - `git grep`：已删除工具名、本地绝对路径、来源平台专用命令在 `packages/helmd/references/` 应为 0 命中
-- 正文总数变化时同步 README / README.en / docs 中「353 篇参考正文 + 9 个索引」类计数（以及 `AGENTS.md` / `MAINTENANCE.md` 的相关数字），并在 CHANGELOG 记录来源与许可证；大段引用时在文件头与许可证句保留署名
+- 正文总数变化时同步 README / README.en / docs 中「379 篇参考正文 + 9 个索引」类计数（以及 `AGENTS.md` / `MAINTENANCE.md` 的相关数字），并在 CHANGELOG 记录来源与许可证；大段引用时在文件头与许可证句保留署名
 - 用一个真实任务走一遍 `route_task → read_reference → 首个动作 → 验证`，确认可路由、首屏可读、命令可执行；没有真实任务验证就标「未验证」
 
 ## 更新日志与版本同步

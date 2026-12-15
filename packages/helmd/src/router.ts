@@ -62,7 +62,7 @@ const ROUTE_TABLE: Route[] = [
   { key: 'har', kw: ['har', 'http', '请求', 'response', '接口'], why: 'HTTP 会话' },
   { key: 'ioc', kw: ['ioc', 'c2', '域名', 'domain', 'hash', '持久化', 'persistence'], why: '威胁指标' },
   { key: 'malware', kw: ['恶意', 'malware', '病毒', 'backdoor', '木马', 'yara'], why: '恶意样本判定' },
-  { key: 'llm', kw: ['prompt', '提示词', '模型评测', '模型安全', '大模型', 'injection', 'llm', '越狱', 'jailbreak'], why: 'LLM 应用安全' },
+  { key: 'llm', kw: ['prompt', '提示词', '模型评测', '模型安全', '大模型', 'injection', 'llm', '越狱', 'jailbreak', 'system prompt', '系统提示词', '提示词泄露', '提示词泄漏', 'prompt leak', 'mcp', 'ai agent'], why: 'LLM 应用安全' },
   { key: 'web', kw: ['sqli', 'xss', 'ssrf', 'ssti', 'xxe', 'rce', 'lfi', '文件上传', '越权', 'idor', 'jwt', 'oauth', 'csrf', '渗透', 'pentest', 'webshell'], why: 'Web 攻击特征 -> references/web/（含 hs-* 攻击 playbook）' },
   { key: 'native', kw: ['elf', '.so', '.dll', '.exe', 'pe 文件', 'mach-o', '二进制', '逆向', 'reverse engineering', 'exploit', 'pwn', '提权', 'privesc', 'kerberos', 'ntlm', '内网', '横向', 'rop', '堆溢出', 'heap'], why: '主机/二进制分析入口 -> references/native/' },
   { key: 'evidence', kw: ['报告', 'report', '存证', '证据', 'case'], why: '取证与报告' },
