@@ -68,7 +68,7 @@ It is **not** an engine patch: no on-disk changes to approvals or the sandbox, a
 **Requirements**: Node >= 22.19 and the [`dsh`](https://github.com/deepseek-ai/deepseek-harness) CLI.
 
 ```bash
-dsh plugin --profile web add https://github.com/ADWMC/helm-d/releases/download/v0.7.2/helm-d.tgz
+dsh plugin --profile web add https://github.com/ADWMC/helm-d/releases/download/v0.7.3/helm-d.tgz
 dsh web
 ```
 
@@ -203,20 +203,20 @@ See [architecture](docs/architecture.md) and [design principles](docs/principles
 
 | Item | Requirement |
 |---|---|
-| DSH | published versions `0.2.0-rc.1` – `0.2.2-rc.5`, plus `0.2.3-alpha.1` / `.2` / `.3` / `.4` and `0.3.0-alpha.1` / `0.3.0-rc.1` / `0.3.0-rc.2` (peer/preset/UI fixtures covered; isolated install, cold start, prompt assembly and core tools verified on `0.2.3-alpha.2`; other versions not individually cold-started, real-model tasks unverified) |
+| DSH | published versions `0.2.0-rc.1` – `0.2.2-rc.5`, plus `0.2.3-alpha.1` / `.2` / `.3` / `.4` and `0.3.0-alpha.1` / `0.3.0-rc.1` / `0.3.0-rc.2` (peer/preset/UI fixtures covered; host-package checks 44/44, isolated install/cold start and health HTTP 200/OK verified on `0.3.0-rc.2`; isolated install, cold start, prompt assembly and core tools verified on `0.2.3-alpha.2`; other new versions not individually cold-started, real-model tasks unverified) |
 | Node | plugin `>= 22.19.0`; DSH `0.2.3-alpha.1` needs `>= 24.9.0`, `0.2.3-alpha.2` and later need `^24.22.3 || >= 26.13.1` |
 | Platform | Windows uses `pwsh`; Linux / macOS use `bash`; WSL via `wsl.exe` |
 
 ```bash
 # Update: remove first, then install the target version (never latest/download)
 dsh plugin --profile web remove @adwmc/helm-d
-dsh plugin --profile web add https://github.com/ADWMC/helm-d/releases/download/v0.7.2/helm-d.tgz
+dsh plugin --profile web add https://github.com/ADWMC/helm-d/releases/download/v0.7.3/helm-d.tgz
 
 # Uninstall
 dsh plugin --profile web remove @adwmc/helm-d
 ```
 
-Replace `v0.7.2` with the target Release tag; do not use `releases/latest/download/*` as a profile dependency.
+Replace `v0.7.3` with the target Release tag; do not use `releases/latest/download/*` as a profile dependency.
 
 ## Docs
 

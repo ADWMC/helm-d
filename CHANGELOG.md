@@ -9,7 +9,7 @@
 > - `v0.1.4` 从未创建（tag / release / 本日志均无），版本线从 0.1.3 直接到 0.1.5。
 > - 2026-11-02 仓库公开历史被压平为单个"初始提交（历史归档）"提交，0.5.2 及更早的 tag 均指向该提交；这些版本的条目日期取自原私有历史，**不可再经 git 核验**，以 GitHub Releases 页面的 `published_at` 为准。
 
-## [Unreleased]
+## [0.7.3] — 2026-12-16（dsh 新版本适配 · AI 安全参考扩库 · 工具清洗移除）
 
 ### 移除
 
@@ -34,14 +34,19 @@
 - `peer-range` 检查的区间外样例改为 `0.2.4-alpha.1` / `0.2.4` / `0.3.1-alpha.1` / `0.3.1` / `0.4.0`，并断言 `0.3.0` 标准指纹与 `0.2.3-alpha.2` 不同。
 - 工作台 `GET /api/helmd/tools` 兼容 0.3.0 的 `tools.getAll()`（旧宿主仍走 `schemas()`），修复新宿主工具列表 500；在宿主提供 `agents` 服务时按当前会话 agent（或最近 live agent）取作用域内工具，`/api/helmd/tools` 请求带 `sessionId`。`api-routes` 检查新增无 `schemas()` 回退与 agent 作用域两条用例。健康自愈提示与注释中的首轮工具锚定同步为 4 工具。
 - 宿主 standard 定位新增从运行中 CLI 入口（`process.argv[1]` 的 `@deepseek-ai/dsh` 包树）探测相邻 `dsh-web-app` / `dsh-agent-presets`，覆盖 npm-flat 与 pnpm 虚拟 store 布局；自愈子进程显式传入已定位的 `DSH_HOST_STANDARD_YML`。
+- `profile-switch` 检查的真实宿主 registry 构造改用 `SystemPrompt.Config(...)`（0.3.0-alpha.1+ 构造函数要求 schema 对象），修复新宿主上真实组装用例抛 `reading 'get'`。
 - `scripts/repack.ps1` 的 `npm run build` 改用 `Push-Location` / `Pop-Location`，脚本结束时调用方当前目录保持在仓库根。
-- **未验证**：新版本仅做 npm 发布包的 peer / preset / token 样本回归，未做隔离 profile 冷启动与真实模型端到端。
+- **边界**：`0.2.3-alpha.3/.4` 与 `0.3.0-alpha.1/rc.1` 只做发布包 peer / preset / token 样本回归，未逐一安装/冷启动；`0.3.0-rc.2` 完成宿主包检查集与隔离安装、冷启动（见「验证」）；真实模型端到端未验证。
 
 ### 验证
 
-- `pnpm build` / `pnpm typecheck` 通过；`pnpm test:checks` 无宿主环境为 36 PASS + 8 SKIP，在本地安装的 dsh `0.2.3-alpha.2` 与 `0.3.0-rc.2` 宿主包上均为 44/44 PASS（`0.3.0` 上 `host-prompt-contract` 的两项 `Session.create` 断言显式跳过，改为真实 `restrict` 路径检查）。
+- `pnpm build` / `pnpm typecheck` 通过。
+- `pnpm test:checks`：无宿主环境 36 PASS + 8 SKIP；`DSH_NODE_MODULES` 指向本地安装的 dsh 0.3.0-rc.2 宿主包（npm 发布包）时 44/44 PASS（`host-prompt-contract` 两项 `Session.create` 断言显式跳过，改用真实 `ToolStep` / `restrict` 路径；`profile-switch` 的真实宿主 registry 用例通过）；`0.2.3-alpha.2` 宿主包此前已验证 44/44。
 - 真实 `0.3.0-rc.2` 宿主类（`ToolsService` / `ToolStep` / `dsh-scope`）冒烟：首轮只可见 4 个锚定工具，晋升后恢复全量目录，另一个 agent 不受限制。
-- AI 安全参考扩库：`pnpm gen:refs` / `pnpm check:refs` 通过（ai-security 41 篇、总正文 377 篇、9 个索引）；`pnpm build` / `pnpm typecheck` / `pnpm test:checks` 通过（无宿主环境 36 PASS + 8 SKIP）；`node packages/helmd/scripts/build-sealed.mjs --references-only` 重建 `references.dat`。
+- 隔离发布包验证：`dsh@0.3.0-rc.2` + 隔离 `DSH_HOME` 中 `dsh plugin --profile web add` 安装 sealed tgz，`dsh web --no-open --port 19371` 冷启动；`/api/helmd/health` HTTP 200 / `status: OK`（自愈 `HOST_UPGRADED → OK`，hostFingerprint `c218f397bd59`），`/api/helmd/tools`、`/api/helmd/tools/catalog`、`/api/helmd/profile`、`/api/helmd/settings` 等接口 HTTP 200。
+- 打包：`repack.ps1` 产出 3 个 tgz；`verify-pack --require-sealed` PASS（npm pack 12 文件、106 个封印 payload 文件、无明文 persona/references/scripts）。
+- AI 安全参考扩库：`pnpm gen:refs` / `pnpm check:refs` 通过（ai-security 43 篇、总正文 379 篇、9 个索引）；`references.dat` 重新封印（391 files）。
+- 未验证：真实模型会话端到端；`0.2.3-alpha.3/.4`、`0.3.0-alpha.1/rc.1` 未单独安装/冷启动。
 
 ### 工具
 

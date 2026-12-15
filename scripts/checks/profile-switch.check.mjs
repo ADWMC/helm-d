@@ -108,7 +108,7 @@ if (hostCordis !== null && hostPrompt !== null && existsSync(hostCordis) && exis
   const liveCtx = new Context()
   // Construct the registry directly: newer hosts inject admission services when
   // mounted as a plugin. These checks use no session and need only the registry.
-  new SystemPrompt(liveCtx, { includeHarnessIdentity: false, includeRuntimeContext: false })
+  new SystemPrompt(liveCtx, SystemPrompt.Config({ includeHarnessIdentity: false, includeRuntimeContext: false }))
 
   await report.check('the real host registry renders core on the first assembly', async () => {
     gate.installPersona(liveCtx)
