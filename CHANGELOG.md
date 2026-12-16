@@ -9,6 +9,22 @@
 > - `v0.1.4` 从未创建（tag / release / 本日志均无），版本线从 0.1.3 直接到 0.1.5。
 > - 2026-11-02 仓库公开历史被压平为单个"初始提交（历史归档）"提交，0.5.2 及更早的 tag 均指向该提交；这些版本的条目日期取自原私有历史，**不可再经 git 核验**，以 GitHub Releases 页面的 `published_at` 为准。
 
+## [0.7.4] — 2026-12-16（Electron 桌面运行时自愈修复）
+
+### 修复
+
+- **Electron 桌面运行时 asar 读取**：`readAsarEntry()` 先读 Electron 虚拟路径 `join(archive, entry)`，失败再回退原始 asar 字节解析；`scripts/gen-preset.mjs` 与包内副本同步。修复 DSH 0.3.0-rc.2 桌面版 health 定位 `app.asar` 内宿主 standard 失败（`status: UNKNOWN` / `autoHeal: off`）导致旧快照 `tool-office` 行 `never started`、helm-d 预设加载失败的问题。`host-asar` 增加 Electron 风格目录归档回归用例。
+- 文档：README / README.en 兼容表与 `docs/development.md` 区分 Node CLI 与 Electron 桌面运行时；`AGENTS.md` / `MAINTENANCE.md` 验证深度同步为 v0.7.4。
+- 发布产物：`preset.generated.patch.yml` 按当前宿主（dsh 0.3.0-rc.2 standard `c218f397bd59`）重新生成，旧快照的 `tool-office` 行不再出现在新包；旧宿主安装时按宿主 standard 指纹重新生成。
+
+### 验证
+
+- `pnpm build` / `pnpm typecheck` 通过；`pnpm test:checks` 无宿主环境 36 PASS + 8 SKIP；`DSH_NODE_MODULES` 指向 dsh 0.3.0-rc.2 宿主包时 44/44 PASS（含新的 Electron 风格目录归档用例）。
+- 真实 Electron 桌面运行时（`D:\dsh\DeepSeek Harness.exe`，`ELECTRON_RUN_AS_NODE`）：对旧快照副本（desktop profile 0.7.3，`e40bb192ed3b`，含 `tool-office`）调用 `evaluateHealth()` → `hostPath: D:\dsh\resources\app.asar!dsh/node_modules/@deepseek-ai/dsh-web-app/presets/standard.patch.yml`，`HOST_UPGRADED → OK`，产物头 `c218f397bd59`，`tool-office` 行消失。
+- Node CLI 隔离发布验证：`dsh@0.3.0-rc.2` + 隔离 `DSH_HOME` 安装 sealed v0.7.4 tgz，`dsh web --no-open --port 19371` 冷启动；`/api/helmd/health` HTTP 200 / `status: OK`（version 0.7.4，hostFingerprint / presetFingerprint `c218f397bd59`，autoHeal off——打包 preset 已对齐当前 standard）；`/api/helmd/tools`、`/api/helmd/tools/catalog`、`/api/helmd/profile`、`/api/helmd/settings`、`/api/helmd/intercept` HTTP 200。
+- 打包：`repack.ps1` 产出 3 个 tgz；`verify-pack --require-sealed` PASS（npm pack 12 文件、106 个封印 payload 文件、无明文 persona/references/scripts）。
+- 未验证：真实模型会话端到端；`0.2.3-alpha.3/.4`、`0.3.0-alpha.1/rc.1` 未逐一冷启动；真实桌面应用完整重启由用户重新安装插件时验证。
+
 ## [0.7.3] — 2026-12-16（dsh 新版本适配 · AI 安全参考扩库 · 工具清洗移除）
 
 ### 移除
@@ -43,7 +59,7 @@
 - `pnpm build` / `pnpm typecheck` 通过。
 - `pnpm test:checks`：无宿主环境 36 PASS + 8 SKIP；`DSH_NODE_MODULES` 指向本地安装的 dsh 0.3.0-rc.2 宿主包（npm 发布包）时 44/44 PASS（`host-prompt-contract` 两项 `Session.create` 断言显式跳过，改用真实 `ToolStep` / `restrict` 路径；`profile-switch` 的真实宿主 registry 用例通过）；`0.2.3-alpha.2` 宿主包此前已验证 44/44。
 - 真实 `0.3.0-rc.2` 宿主类（`ToolsService` / `ToolStep` / `dsh-scope`）冒烟：首轮只可见 4 个锚定工具，晋升后恢复全量目录，另一个 agent 不受限制。
-- 隔离发布包验证：`dsh@0.3.0-rc.2` + 隔离 `DSH_HOME` 中 `dsh plugin --profile web add` 安装 sealed tgz，`dsh web --no-open --port 19371` 冷启动；`/api/helmd/health` HTTP 200 / `status: OK`（自愈 `HOST_UPGRADED → OK`，hostFingerprint `c218f397bd59`），`/api/helmd/tools`、`/api/helmd/tools/catalog`、`/api/helmd/profile`、`/api/helmd/settings` 等接口 HTTP 200。
+- 隔离发布包验证（Node CLI 运行时）：`dsh@0.3.0-rc.2` + 隔离 `DSH_HOME` 中 `dsh plugin --profile web add` 安装 sealed tgz，`dsh web --no-open --port 19371` 冷启动；`/api/helmd/health` HTTP 200 / `status: OK`（自愈 `HOST_UPGRADED → OK`，hostFingerprint `c218f397bd59`），`/api/helmd/tools`、`/api/helmd/tools/catalog`、`/api/helmd/profile`、`/api/helmd/settings` 等接口 HTTP 200。
 - 打包：`repack.ps1` 产出 3 个 tgz；`verify-pack --require-sealed` PASS（npm pack 12 文件、106 个封印 payload 文件、无明文 persona/references/scripts）。
 - AI 安全参考扩库：`pnpm gen:refs` / `pnpm check:refs` 通过（ai-security 43 篇、总正文 379 篇、9 个索引）；`references.dat` 重新封印（391 files）。
 - 未验证：真实模型会话端到端；`0.2.3-alpha.3/.4`、`0.3.0-alpha.1/rc.1` 未单独安装/冷启动。

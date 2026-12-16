@@ -142,6 +142,26 @@ try {
     assert.equal(parsed.status, 'OK', 'the shipped artifact must match the self-anchored host')
   })
 
+  // Electron's fs layer serves .asar contents as a virtual directory and makes
+  // the archive path itself unreadable. Node cannot reproduce that with a real
+  // asar file, so a directory named *.asar stands in: raw reads throw EISDIR,
+  // only the virtual entry path resolves. This is the shape that failed under
+  // the desktop host while plain-Node checks stayed green.
+  await report.check('an Electron-style directory archive is read through its virtual path', () => {
+    const fake = join(home, 'electron-app.asar')
+    const target = join(fake, ...ENTRY.split('/'))
+    mkdirSync(dirname(target), { recursive: true })
+    copyFileSync(join(fixtures, newest.standard.fixture), target)
+    assert.equal(readAsarEntry(fake, ENTRY), readFileSync(target, 'utf8'))
+    const out = join(home, 'electron-gen')
+    execFileSync(process.execPath, [join(here, '..', 'gen-preset.mjs'), '--out', out], {
+      encoding: 'utf8',
+      env: { ...process.env, DSH_DESKTOP_APP_ASAR: fake, DSH_HOST_STANDARD_YML: '', HELMD_PRESET_PATCH: '' },
+    })
+    const generated = readFileSync(join(out, 'preset.generated.patch.yml'), 'utf8')
+    assert.match(generated, new RegExp(`^# gen-preset: host=${newest.standard.sha256}`))
+  })
+
   // CLI-launched hosts (npm-flat and pnpm's virtual store) name the running
   // dsh entry in process.argv[1]; the sibling dsh-web-app package must be found
   // without env overrides so an isolated install self-heals on boot.

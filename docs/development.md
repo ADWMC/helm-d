@@ -11,7 +11,7 @@
 | pnpm | `11.7.0`（`package.json#packageManager`） |
 | 宿主 | dsh 已安装才能跑全部 `test:checks` |
 
-当前兼容样本覆盖 dsh `0.2.0-rc.1`–`0.2.2-rc.5` 已发布版本，以及 `0.2.3-alpha.1/.2/.3/.4`、`0.3.0-alpha.1/rc.1/rc.2`；这些新版本的宿主依赖、preset 与 UI token 来自已发布 npm 包。`0.2.3-alpha.2` 起宿主要求 Node `^24.22.3 || >=26.13.1`（高于本项目的 Node 编译下限）。v0.7.3 在 Node 26.14.0 / dsh 0.3.0-rc.2 上：`DSH_NODE_MODULES` 指向本地安装的宿主包时检查集 44/44 PASS（`host-prompt-contract` 两项 `Session.create` 断言显式跳过，改用真实 `restrict` 路径）；sealed 包在隔离 `DSH_HOME` 中安装、冷启动，健康接口 HTTP 200 / OK（自动 `HOST_UPGRADED → OK`）；`0.2.3-alpha.3/.4` 与 `0.3.0-alpha.1/rc.1` 未逐一安装/冷启动；真实模型任务未验证。开发依赖仍由 `pnpm-workspace.yaml` 固定在 0.2.1-rc.2。发布包延续 0.2.2-rc.5 的固定 standard fixture 基线，其他宿主安装时依赖指纹校验和自愈重新生成。
+当前兼容样本覆盖 dsh `0.2.0-rc.1`–`0.2.2-rc.5` 已发布版本，以及 `0.2.3-alpha.1/.2/.3/.4`、`0.3.0-alpha.1/rc.1/rc.2`；这些新版本的宿主依赖、preset 与 UI token 来自已发布 npm 包。`0.2.3-alpha.2` 起宿主要求 Node `^24.22.3 || >=26.13.1`（高于本项目的 Node 编译下限）。v0.7.4 在 Node 26.14.0 / dsh 0.3.0-rc.2 上：`DSH_NODE_MODULES` 指向本地安装的宿主包时检查集 44/44 PASS（`host-prompt-contract` 两项 `Session.create` 断言显式跳过，改用真实 `restrict` 路径）；Node CLI 隔离 `DSH_HOME` 中 sealed 包安装、冷启动，健康接口 HTTP 200 / OK；Electron 桌面运行时（`D:\dsh\DeepSeek Harness.exe`）以旧快照副本验证 `app.asar` 虚拟路径读取与自愈（`HOST_UPGRADED → OK`）；`0.2.3-alpha.3/.4` 与 `0.3.0-alpha.1/rc.1` 未逐一安装/冷启动；真实模型任务未验证。开发依赖仍由 `pnpm-workspace.yaml` 固定在 0.2.1-rc.2。发布包延续 0.2.2-rc.5 的固定 standard fixture 基线，其他宿主安装时依赖指纹校验和自愈重新生成。
 
 ```bash
 corepack enable
@@ -50,8 +50,9 @@ pnpm test:checks
 - 首轮输入从已消费 inbox 消息或旧版 `user/message` 提取，排除 runtime-context 与取消输入；不能以日志末尾事件名判断用户是否发起任务。
 - `node scripts/checks/host-prompt-contract.check.mjs` 在已安装新版宿主上验证真实组装、字面插值、接纳更新、会话追加与工具选择；无宿主或不具备新版 API 时明确 SKIP。检查集共 44 项，不能把 SKIP 当作宿主验证通过。
 - 工作台 `/api/helmd/tools` 读活跃工具清单：旧宿主用 `ctx.tools.schemas()`，`0.2.3-alpha.3` 起改为 `ctx.tools.getAll()`。
+- 桌面版 Electron 把 `resources/app.asar` 暴露成虚拟目录，直接读取归档字节在 Electron 内会 ENOENT（Node 可读）；`readAsarEntry()` 先读 `join(archive, entry)` 虚拟路径，失败再回退原始字节解析（`health.ts` / `gen-preset.mjs` 同步）。
 - v0.7.1 发布验证：隔离 `DSH_HOME` 中通过 `dsh plugin --profile web add <本地 tgz>` 安装，`dsh web --no-open --port 19371` 冷启动；临时诊断插件挂载 helmd 会话并实际执行 `route_task` / `read_reference`，检查首轮 4 工具与动态 assembly；携带该隔离实例自己的浏览器凭据访问 `/api/helmd/health`，结果 HTTP 200 / OK。不复用或输出操作者凭据，不触发模型请求。
-- v0.7.3 发布验证：`dsh@0.3.0-rc.2` + 隔离 `DSH_HOME` 中安装 sealed tgz 并 `dsh web --no-open --port 19371` 冷启动；`/api/helmd/health` HTTP 200 / `status: OK`（自愈 `HOST_UPGRADED → OK`，hostFingerprint `c218f397bd59`），`/api/helmd/tools`、`/api/helmd/tools/catalog`、`/api/helmd/profile`、`/api/helmd/settings` 等接口 HTTP 200；未跑真实模型请求。
+- v0.7.4 发布验证：Node CLI 运行时（`dsh@0.3.0-rc.2` + 隔离 `DSH_HOME` 中安装 sealed tgz 并 `dsh web --no-open --port 19371` 冷启动）：`/api/helmd/health` HTTP 200 / `status: OK`（version 0.7.4，hostFingerprint `c218f397bd59`，autoHeal off——打包 preset 已对齐当前 standard），`/api/helmd/tools`、`/api/helmd/tools/catalog`、`/api/helmd/profile`、`/api/helmd/settings` 等接口 HTTP 200；Electron 桌面运行时（`D:\dsh\DeepSeek Harness.exe`，复制旧快照与临时 `DSH_HOME`）：`evaluateHealth()` 定位 `app.asar!…/standard.patch.yml`，`HOST_UPGRADED → OK`，新产物头 `c218f397bd59`、旧 `tool-office` 行消失；未跑真实模型请求。
 
 保护分流的历史纯函数仍在 `packages/helmd/src/protection-route.ts`，但 `protection_route` 已不注册。逆向决策读取 `native/protection-detection-methodology.md` 与 `native/packer-handling.md`，专业工具在外部执行；Case 中的 E-id 只证明已保存资料，不替代理解验证。
 

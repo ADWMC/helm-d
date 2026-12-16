@@ -116,6 +116,12 @@ const DESKTOP_ASAR_ENTRIES = [
  * separator, so lookups split on both. Returns null for anything unreadable.
  */
 export function readAsarEntry(archive, entry) {
+  // Electron's fs layer exposes an .asar as a virtual directory and makes the
+  // archive file itself unreadable (ENOENT); plain Node has no such layer. Try
+  // the virtual path first, then fall back to the raw header reader.
+  try {
+    return readFileSync(join(archive, ...entry.split(/[/\\]/)), 'utf8')
+  } catch { /* not an Electron virtual path */ }
   let buf
   try { buf = readFileSync(archive) } catch { return null }
   const jsonStart = buf.indexOf('{"files"')
