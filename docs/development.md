@@ -51,7 +51,7 @@ pnpm test:checks
 - `node scripts/checks/host-prompt-contract.check.mjs` 在已安装新版宿主上验证真实组装、字面插值、接纳更新、会话追加与工具选择；无宿主或不具备新版 API 时明确 SKIP。检查集共 44 项，不能把 SKIP 当作宿主验证通过。
 - 工作台 `/api/helmd/tools` 读活跃工具清单：旧宿主用 `ctx.tools.schemas()`，`0.2.3-alpha.3` 起改为 `ctx.tools.getAll()`。
 - 桌面版 Electron 把 `resources/app.asar` 暴露成虚拟目录，直接读取归档字节在 Electron 内会 ENOENT（Node 可读）；`readAsarEntry()` 先读 `join(archive, entry)` 虚拟路径，失败再回退原始字节解析（`health.ts` / `gen-preset.mjs` 同步）。
-- helm-d 的 preset 在 profile `node_modules` 内，不能沿用宿主 standard 以 `dsh-web-app` 为 `baseUrl` 的 `createRequire(baseUrl)`；`gen-preset.mjs` 生成时改写为 `createRequire(process.argv[1])`（桌面宿主入口 / CLI `bin.js` 均可解析 `@deepseek-ai/dsh-agent-preset`）。
+- helm-d 的 preset 在 profile `node_modules` 内，不能沿用宿主 standard 以 `dsh-web-app` 为 `baseUrl` 的 `createRequire(baseUrl)`；`gen-preset.mjs` 生成时改写为 `createRequire(realpath(process.argv[1]) 或 process.argv[1])`（桌面宿主入口 / CLI `bin.js` 均可解析 `@deepseek-ai/dsh-agent-preset`；pnpm `.bin` 符号链接需先 realpath）。
 - v0.7.1 发布验证：隔离 `DSH_HOME` 中通过 `dsh plugin --profile web add <本地 tgz>` 安装，`dsh web --no-open --port 19371` 冷启动；临时诊断插件挂载 helmd 会话并实际执行 `route_task` / `read_reference`，检查首轮 4 工具与动态 assembly；携带该隔离实例自己的浏览器凭据访问 `/api/helmd/health`，结果 HTTP 200 / OK。不复用或输出操作者凭据，不触发模型请求。
 - v0.7.4 发布验证：Node CLI 运行时（`dsh@0.3.0-rc.2` + 隔离 `DSH_HOME` 中安装 sealed tgz 并 `dsh web --no-open --port 19371` 冷启动）：`/api/helmd/health` HTTP 200 / `status: OK`（version 0.7.4，hostFingerprint `c218f397bd59`，autoHeal off——打包 preset 已对齐当前 standard），`/api/helmd/tools`、`/api/helmd/tools/catalog`、`/api/helmd/profile`、`/api/helmd/settings` 等接口 HTTP 200；Electron 桌面运行时（`D:\dsh\DeepSeek Harness.exe`，复制旧快照与临时 `DSH_HOME`）：`evaluateHealth()` 定位 `app.asar!…/standard.patch.yml`，`HOST_UPGRADED → OK`，新产物头 `c218f397bd59`、旧 `tool-office` 行消失；未跑真实模型请求。
 

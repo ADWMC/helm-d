@@ -81,7 +81,10 @@ try {
       // artifact must resolve from the running host entry instead (issue #18).
       assert.doesNotMatch(text, /createRequire\(baseUrl\)/, 'profile-relative baseUrl would break dsh-agent-preset resolution')
       if (read(std).includes('createRequire(baseUrl)')) {
-        assert.match(text, /createRequire\(process\.argv\[1\]\)\.resolve\('@deepseek-ai\/dsh-agent-preset\/package\.json'\)/)
+        assert.ok(
+          text.includes("createRequire((() => { const fs = process.getBuiltinModule('node:fs'); try { return fs.realpathSync(process.argv[1]) } catch { return process.argv[1] } })()).resolve('@deepseek-ai/dsh-agent-preset/package.json')"),
+          'created preset must resolve via realpath(argv[1]) with argv[1] fallback',
+        )
       }
     })
   }

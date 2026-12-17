@@ -14,7 +14,7 @@
 ### 修复
 
 - **Electron 桌面运行时 asar 读取**：`readAsarEntry()` 先读 Electron 虚拟路径 `join(archive, entry)`，失败再回退原始 asar 字节解析；`scripts/gen-preset.mjs` 与包内副本同步。修复 DSH 0.3.0-rc.2 桌面版 health 定位 `app.asar` 内宿主 standard 失败（`status: UNKNOWN` / `autoHeal: off`）导致旧快照 `tool-office` 行 `never started`、helm-d 预设加载失败的问题。`host-asar` 增加 Electron 风格目录归档回归用例。
-- **preset 内 skill 路径解析（issue #18）**：生成 preset 时把宿主 standard 的 `createRequire(baseUrl)` 改写为 `createRequire(process.argv[1])`，修复 helm-d 预设复制进 profile 后 `skill-filesystem.customSkillDirs` 解析不到 `@deepseek-ai/dsh-agent-preset/package.json` 的问题；`preset-cross-host` 检查新增断言。
+- **preset 内 skill 路径解析（issue #18）**：生成 preset 时把宿主 standard 的 `createRequire(baseUrl)` 改写为 `createRequire(realpath(process.argv[1]) 或 process.argv[1])`，修复 helm-d 预设复制进 profile 后 `skill-filesystem.customSkillDirs` 解析不到 `@deepseek-ai/dsh-agent-preset/package.json` 的问题（含 pnpm `.bin` 符号链接布局）；`preset-cross-host` 检查新增断言。
 - 文档：README / README.en 兼容表与 `docs/development.md` 区分 Node CLI 与 Electron 桌面运行时；`AGENTS.md` / `MAINTENANCE.md` 验证深度同步为 v0.7.4。
 - 发布产物：`preset.generated.patch.yml` 按当前宿主（dsh 0.3.0-rc.2 standard `c218f397bd59`）重新生成，旧快照的 `tool-office` 行不再出现在新包；旧宿主安装时按宿主 standard 指纹重新生成。
 
@@ -23,6 +23,7 @@
 - `pnpm build` / `pnpm typecheck` 通过；`pnpm test:checks` 无宿主环境 36 PASS + 8 SKIP；`DSH_NODE_MODULES` 指向 dsh 0.3.0-rc.2 宿主包时 44/44 PASS（含新的 Electron 风格目录归档用例）。
 - 真实 Electron 桌面运行时（`D:\dsh\DeepSeek Harness.exe`，`ELECTRON_RUN_AS_NODE`）：对旧快照副本（desktop profile 0.7.3，`e40bb192ed3b`，含 `tool-office`）调用 `evaluateHealth()` → `hostPath: D:\dsh\resources\app.asar!dsh/node_modules/@deepseek-ai/dsh-web-app/presets/standard.patch.yml`，`HOST_UPGRADED → OK`，产物头 `c218f397bd59`，`tool-office` 行消失。
 - Node CLI 隔离发布验证：`dsh@0.3.0-rc.2` + 隔离 `DSH_HOME` 安装 sealed v0.7.4 tgz，`dsh web --no-open --port 19371` 冷启动；`/api/helmd/health` HTTP 200 / `status: OK`（version 0.7.4，hostFingerprint / presetFingerprint `c218f397bd59`，autoHeal off——打包 preset 已对齐当前 standard）；`/api/helmd/tools`、`/api/helmd/tools/catalog`、`/api/helmd/profile`、`/api/helmd/settings`、`/api/helmd/intercept` HTTP 200。
+- 隔离宿主 preset 激活（issue #18，Node CLI 0.3.0-rc.2）：诊断插件读取 `agentPresets.list()` 时 `helmd` 无 `broken`；`compositionInventory()` 中 29 个启用行 `fiberState=2`（2 个禁用行），`skill-filesystem` 与 `tool-document` 均在列。
 - 打包：`repack.ps1` 产出 3 个 tgz；`verify-pack --require-sealed` PASS（npm pack 12 文件、106 个封印 payload 文件、无明文 persona/references/scripts）。
 - 未验证：真实模型会话端到端；`0.2.3-alpha.3/.4`、`0.3.0-alpha.1/rc.1` 未逐一冷启动；真实桌面应用完整重启由用户重新安装插件时验证。
 

@@ -450,8 +450,13 @@ function generate(hostText, personaText) {
     // The host standard resolves its bundled skills relative to `baseUrl` (its
     // own dsh-web-app package tree). helm-d's preset is copied into a profile
     // where that base no longer reaches the host install, so resolve from the
-    // running host entry instead.
-    .replaceAll('createRequire(baseUrl)', 'createRequire(process.argv[1])')
+    // running host entry instead. pnpm's .bin shim hands argv[1] a symlink path
+    // whose sibling packages are not visible until realpath'd; Electron's asar
+    // virtual paths pass realpathSync unchanged.
+    .replaceAll(
+      'createRequire(baseUrl)',
+      "createRequire((() => { const fs = process.getBuiltinModule('node:fs'); try { return fs.realpathSync(process.argv[1]) } catch { return process.argv[1] } })())",
+    )
   assertShape(hostText, out, personaText, base)
   return out.replace(/\n*$/, '') + '\n'
 }
