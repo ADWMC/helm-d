@@ -447,6 +447,11 @@ function generate(hostText, personaText) {
     ...lines.slice(end),
   ]
   const out = outLines.join('\n')
+    // The host standard resolves its bundled skills relative to `baseUrl` (its
+    // own dsh-web-app package tree). helm-d's preset is copied into a profile
+    // where that base no longer reaches the host install, so resolve from the
+    // running host entry instead.
+    .replaceAll('createRequire(baseUrl)', 'createRequire(process.argv[1])')
   assertShape(hostText, out, personaText, base)
   return out.replace(/\n*$/, '') + '\n'
 }

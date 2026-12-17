@@ -92,6 +92,18 @@ try {
     env: { ...process.env, DSH_HOST_STANDARD_YML: join(fixtures, oldest.standard.fixture) },
   })
   writeFileSync(patchPath, readFileSync(join(home, 'old', 'preset.generated.patch.yml'), 'utf8'), 'utf8')
+  // A preset generated for the archived newest fixture, independent of the
+  // shipped snapshot (which targets whichever host built the package).
+  const matchedPreset = join(home, 'matched-newest.patch.yml')
+  execFileSync(process.execPath, [join(here, '..', 'gen-preset.mjs'), '--out', matchedPreset], {
+    encoding: 'utf8',
+    env: {
+      ...process.env,
+      DSH_HOST_STANDARD_YML: join(fixtures, newest.standard.fixture),
+      DSH_HOST_VERSION: newest.version,
+      DSH_DESKTOP_APP_ASAR: '',
+    },
+  })
 
   process.env.DSH_DESKTOP_APP_ASAR = archive
   delete process.env.DSH_HOST_STANDARD_YML
@@ -121,7 +133,7 @@ try {
     mkdirSync(resources, { recursive: true })
     copyFileSync(archive, join(resources, 'app.asar'))
     const presetProbe = join(anchor, 'preset.patch.yml')
-    copyFileSync(join(distDir, '..', 'preset.generated.patch.yml'), presetProbe)
+    copyFileSync(matchedPreset, presetProbe)
     const probe = join(anchor, 'probe.mjs')
     writeFileSync(probe, [
       "import { pathToFileURL } from 'node:url'",
@@ -167,7 +179,7 @@ try {
   // without env overrides so an isolated install self-heals on boot.
   await report.check('a CLI-launched host resolves its sibling standard (flat and pnpm layouts)', () => {
     const presetProbe = join(home, 'cli-preset.patch.yml')
-    copyFileSync(join(distDir, '..', 'preset.generated.patch.yml'), presetProbe)
+    copyFileSync(matchedPreset, presetProbe)
     const priorArgv = process.argv[1]
     process.env.PATH = ''
     process.env.DSH_DESKTOP_APP_ASAR = ''

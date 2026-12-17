@@ -74,6 +74,16 @@ try {
       assert.equal((text.match(/@adwmc\/helm-d/g) ?? []).length, 1, 'helmd must be declared exactly once')
       assert.doesNotMatch(text, /agent-team/, 'team rows must not be present after the team removal')
     })
+
+    await report.check(`skill-filesystem dirs resolve from the host entry (${std.hosts[0]}…)`, () => {
+      // A host standard that resolves its own bundled skills via createRequire(baseUrl)
+      // cannot keep that base once the preset is copied into a profile; the generated
+      // artifact must resolve from the running host entry instead (issue #18).
+      assert.doesNotMatch(text, /createRequire\(baseUrl\)/, 'profile-relative baseUrl would break dsh-agent-preset resolution')
+      if (read(std).includes('createRequire(baseUrl)')) {
+        assert.match(text, /createRequire\(process\.argv\[1\]\)\.resolve\('@deepseek-ai\/dsh-agent-preset\/package\.json'\)/)
+      }
+    })
   }
 
   // Cross-host repair, cycled: each generation is the foreign artifact for the

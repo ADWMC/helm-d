@@ -14,6 +14,7 @@
 ### 修复
 
 - **Electron 桌面运行时 asar 读取**：`readAsarEntry()` 先读 Electron 虚拟路径 `join(archive, entry)`，失败再回退原始 asar 字节解析；`scripts/gen-preset.mjs` 与包内副本同步。修复 DSH 0.3.0-rc.2 桌面版 health 定位 `app.asar` 内宿主 standard 失败（`status: UNKNOWN` / `autoHeal: off`）导致旧快照 `tool-office` 行 `never started`、helm-d 预设加载失败的问题。`host-asar` 增加 Electron 风格目录归档回归用例。
+- **preset 内 skill 路径解析（issue #18）**：生成 preset 时把宿主 standard 的 `createRequire(baseUrl)` 改写为 `createRequire(process.argv[1])`，修复 helm-d 预设复制进 profile 后 `skill-filesystem.customSkillDirs` 解析不到 `@deepseek-ai/dsh-agent-preset/package.json` 的问题；`preset-cross-host` 检查新增断言。
 - 文档：README / README.en 兼容表与 `docs/development.md` 区分 Node CLI 与 Electron 桌面运行时；`AGENTS.md` / `MAINTENANCE.md` 验证深度同步为 v0.7.4。
 - 发布产物：`preset.generated.patch.yml` 按当前宿主（dsh 0.3.0-rc.2 standard `c218f397bd59`）重新生成，旧快照的 `tool-office` 行不再出现在新包；旧宿主安装时按宿主 standard 指纹重新生成。
 
