@@ -23,6 +23,19 @@ pnpm test:checks
 
 > `pnpm test:checks` 依赖 `packages/helmd/dist/*.js`。刚跑过 `repack.ps1` 时先 `pnpm build`。
 
+## 隔离真机验收
+
+在仓库根目录执行；先按「打包」生成 sealed tgz。宿主安装目录独立于操作者 DSH，宿主 Node 要求以被安装版本为准。
+
+```powershell
+npm install --prefix output/dsh-rc4 @deepseek-ai/dsh@0.3.0-rc.4 --no-audit --no-fund
+node scripts/verify-machine.mjs --host output/dsh-rc4 --artifact dist-tgz/helmd.tgz --output output/machine-validation
+```
+
+每次在输出目录新建 `run-*`：独立 `DSH_HOME`、工作区、工具目录、pnpm store 与端口；包文件采用复制安装，子进程退出后保留脱敏日志及 `report.json`。`--previous-artifact` 接收上一版 tgz，先安装旧包再安装候选包；`--old-preset` 接收旧 preset 副本，播种后要求 `HOST_UPGRADED → OK`。自愈首启仍保留旧 composition 时标记 `RESTART_REQUIRED`，重启后的 preset 与功能检查必须通过。
+
+诊断插件只加载到测试宿主，检查 preset 启用行、首轮四工具、晋升、封印参考读取、动态提示词、Case 存证及无效 E 编号拒绝。API 检查覆盖 health、tools、catalog、profile、settings、intercept。该入口不发送模型请求，不验证桌面 UI；真实 Electron 探针是独立的 `scripts/machine-electron-probe.mjs`，要求真实 Electron 可执行文件及已安装 peer 依赖的隔离插件包，不能用 Node 模拟替代。
+
 ## 单一事实源
 
 | 数据 | 唯一编辑点 | 派生 |

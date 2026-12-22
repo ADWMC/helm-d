@@ -22,6 +22,7 @@ pnpm test:checks
 
 - `pnpm test:checks` 需要 `packages/helmd/dist/*.js`；刚 `repack` 后先 `pnpm build`。
 - 没有安装 dsh 宿主时，依赖宿主的检查会 SKIP；CI 中属预期。
+- 发布包真机验收见 [开发指南的隔离真机验收](docs/development.md#隔离真机验收)，使用独立宿主与数据目录，不在操作者 profile 中执行。
 - 涉及打包时追加：
 
 ```bash

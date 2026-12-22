@@ -9,6 +9,16 @@
 > - `v0.1.4` 从未创建（tag / release / 本日志均无），版本线从 0.1.3 直接到 0.1.5。
 > - 2026-11-02 仓库公开历史被压平为单个"初始提交（历史归档）"提交，0.5.2 及更早的 tag 均指向该提交；这些版本的条目日期取自原私有历史，**不可再经 git 核验**，以 GitHub Releases 页面的 `published_at` 为准。
 
+## [Unreleased]
+
+### 修复
+
+- 首轮工具目录过滤覆盖 agent 本地注册工具：新版宿主的 `restrict()` 仅限制继承工具，额外在最终 `getAll(agent)` 目录应用四工具锚定；晋升与卸载后恢复，不改变其它 agent 或工具执行路径。
+
+### 开发
+
+- 新增 `scripts/verify-machine.mjs` 隔离验收入口：候选 tgz 安装、冷启动与重启、真实 preset/工具/Case 检查、健康 API、旧快照自愈与 JSON 报告；使用独立 `DSH_HOME`、pnpm store 和复制安装。`scripts/machine-electron-probe.mjs` 提供真实 Electron 下的 asar/自愈/生成器探针。均不发送模型请求。
+
 ## [0.7.4] — 2026-12-16（Electron 桌面运行时自愈修复）
 
 ### 修复

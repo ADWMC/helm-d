@@ -49,12 +49,13 @@ export function hostSessionEntry() {
     const key = root.toLowerCase()
     if (seen.has(key)) continue
     seen.add(key)
-    const entry = join(root, ...SESSION_TAIL)
-    if (existsSync(entry)) {
-      // pnpm-style trees expose the package through a symlink; resolve it so the
-      // entry names a real file even when its directory does not. hostStandardEntry()
-      // walks ancestors rather than counting levels, so this is convenience only.
-      try { return realpathSync(entry) } catch { return entry }
+    for (const entry of [join(root, ...SESSION_TAIL), join(root, '@deepseek-ai', 'dsh-session', 'lib', 'index.js')]) {
+      if (existsSync(entry)) {
+        // pnpm-style trees expose the package through a symlink; resolve it so the
+        // entry names a real file even when its directory does not. hostStandardEntry()
+        // walks ancestors rather than counting levels, so this is convenience only.
+        try { return realpathSync(entry) } catch { return entry }
+      }
     }
   }
   return null

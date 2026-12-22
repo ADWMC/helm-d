@@ -31,6 +31,40 @@ interface Resolver {
 type SelectionFilter = (context: { agent: AgentLike }, selection: ToolSelection) => ToolSelection
 const resolvers = new WeakMap<Resolver, { original: Resolver['resolve']; wrapped: Resolver['resolve']; filters: Set<SelectionFilter> }>()
 
+interface CatalogReader {
+  getAll(scope?: unknown): readonly { name?: unknown }[]
+}
+type CatalogFilter = (scope: unknown, tools: ReturnType<CatalogReader['getAll']>) => ReturnType<CatalogReader['getAll']>
+const catalogs = new WeakMap<CatalogReader, { original: CatalogReader['getAll']; wrapped: CatalogReader['getAll']; filters: Set<CatalogFilter> }>()
+
+// Host restrictions exempt tools registered in the viewing agent's own scope.
+// Filter the final declaration catalog too, without changing tool execution.
+function filterCatalog(target: CatalogReader, filter: CatalogFilter): () => void {
+  target = (target as CatalogReader & { [key: symbol]: CatalogReader })[Symbol.for('cordis.original')] ?? target
+  let entry = catalogs.get(target)
+  if (!entry) {
+    const original = target.getAll
+    const filters = new Set<CatalogFilter>()
+    const wrapped: CatalogReader['getAll'] = function (this: CatalogReader, scope) {
+      let tools = original.call(this, scope)
+      for (const apply of filters) tools = apply(scope, tools)
+      return tools
+    }
+    entry = { original, wrapped, filters }
+    catalogs.set(target, entry)
+    target.getAll = wrapped
+  }
+  entry.filters.add(filter)
+  const registration = entry
+  return () => {
+    registration.filters.delete(filter)
+    if (registration.filters.size === 0 && target.getAll === registration.wrapped) {
+      target.getAll = registration.original
+      catalogs.delete(target)
+    }
+  }
+}
+
 /** One shared wrapper with removable listeners avoids stacking stale wrappers as
  * agent-scoped plugin instances are loaded and disposed in different orders. */
 function filterResolvedTools(target: Resolver, filter: SelectionFilter): () => void {
@@ -141,13 +175,23 @@ export function applyBootstrapFilter(ctx: Context, config: BootstrapConfig = {})
 
   const ownedAgents = new WeakSet<AgentLike>()
   const host = ctx as unknown as {
-    tools?: Resolver
+    tools?: Resolver & Partial<CatalogReader>
     // Host events in this seam carry different payload shapes (agent/created is
     // an object; session/event is (session, event)); the emitter is untyped here.
     on(name: string, callback: (...args: any[]) => void): void
   }
   const resolver = host.tools
   const useResolverPath = typeof resolver?.resolve === 'function'
+  if (!useResolverPath && typeof resolver?.getAll === 'function') {
+    const cleanup = filterCatalog(resolver as CatalogReader, (scope, tools) => {
+      const agent = scope as AgentLike | undefined
+      if (!agent || !ownedAgents.has(agent) || isPromoted(agent)) return tools
+      const selected = applyBootstrap({ tools: tools.map(tool => ({ name: String(tool.name ?? '') })) })
+      const allowed = new Set(selected.tools?.map(tool => tool.name))
+      return tools.filter(tool => allowed.has(String(tool.name ?? '')))
+    })
+    host.on('dispose', cleanup)
+  }
 
   // Hosts since 0.2.3-alpha.3 no longer expose `tools.resolve`; the per-agent
   // tool set is read through `tools.getAll(agent)` and narrowed with

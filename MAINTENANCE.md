@@ -58,7 +58,7 @@ node -e "const fs=require('fs');const p='packages/helmd/package.json';const pkg=
 # 2. 打包（自动同步 preset 源）
 .\scripts\repack.ps1              # 输出 adwmc-helm-d-X.Y.Z.tgz + helm-d.tgz + helmd.tgz 别名
 
-# 3. 隔离验证安装（在新建 DSH_HOME 中执行，不改操作者的 web profile；同版本会被 pnpm 跳过，见 §5）
+# 3. 隔离验证安装（可重复验收入口见 docs/development.md「隔离真机验收」；不改操作者 web profile）
 dsh plugin --profile web add "<绝对路径>\dist-tgz\helmd.tgz"
 
 # 4. tag + push
