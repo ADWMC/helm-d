@@ -7,8 +7,8 @@
 ## 硬性规则（违反即打回）
 
 1. **tag 必须合法 SemVer**，等于 `v<package.json version>`。禁止 `v0.5.1fix` 式自造后缀；prerelease 用 `-alpha.N` / `-rc.N` 并加 `--prerelease` 标记，不靠"撤回"下架。
-2. **title 统一 `helm-d vX.Y.Z — 主题`**：产品名 + `v` + 版本 + em dash（`—`）+ 一句话主题。禁止裸版本号（`0.4.0 — …`）、禁止漏 `v`（`helm-d 0.4.1`）、禁止旧产品名（`helmd v…`）。
-3. **正文标题用单个 H1**（`# helm-d vX.Y.Z …`），章节用 H2；不要整篇 H2（v0.5.1fix / v0.5.1 / v0.5.0 / v0.4.0 的历史写法）。
+2. **title 统一 `helm-d vX.Y.Z`**：产品名 + `v` + 版本。主题与变更放在正文，不在标题中堆功能、宿主区间或修复细节。
+3. **正文不重复版本标题**：GitHub 已显示 Release 标题；正文以一句话摘要开头，章节用 H2。
 4. **资产恰好 3 个 tgz**：`adwmc-helm-d-X.Y.Z.tgz` + `helm-d.tgz` + `helmd.tgz`，三者内容一致（sha256 相同，正文照实标注）。不上传 installer；v0.2.2–v0.4.1 的 installer 三件套是历史形态。
 5. **发布后不得替换已上传 asset**。GitHub 允许同名单币覆盖，页面 `published_at` 不变、用户无法察觉——v0.5.1（+2 天）、v0.5.2（+2.7h）、v0.4.0（+1.7h）、v0.4.2（+21min）均属静默重传，只有 v0.5.1fix 在正文留了记录。确需修正：发新版本，或在正文顶部保留「覆盖重打」注记（日期 + 原因 + 「请重新下载」）。
 6. **安装/升级命令一律版本化 URL**（`releases/download/vX.Y.Z/...`）。`releases/latest/download/*` 禁止出现在正文、README 与 profile 依赖（Issue #5：滚动资产导致 pnpm lockfile sha512 失配）。
@@ -18,7 +18,7 @@
 ## 模板
 
 ````markdown
-# helm-d vX.Y.Z — <一句话主题>
+<一句话主题>
 
 > 发布日期：YYYY-MM-DD · 许可：AGPL-3.0-or-later · Node >= 22.19 · DSH 0.2.x（本版在 <宿主版本> 验证）
 >

@@ -150,7 +150,8 @@ export function registerToolboxTools(ctx: Context): void {
       }
       const hits: string[] = []
       for (const [key, value] of Object.entries(rules)) {
-        if (q.includes(key)) hits.push(value)
+        const words = key.match(/^[a-z0-9 -]+$/i)
+        if (words ? new RegExp(`(?:^|[^a-z0-9])${key}(?:$|[^a-z0-9])`, 'i').test(q) : q.includes(key)) hits.push(value)
       }
       const unique = [...new Set(hits)]
       const matches = catalogMatches(q)

@@ -143,7 +143,7 @@ for (const rel of scriptFiles) {
 }
 
 manifest.hash = crypto.createHash('sha256')
-  .update(Object.keys(manifest.files).sort().join('\n'))
+  .update(JSON.stringify(Object.entries(manifest.files).sort(([a], [b]) => a.localeCompare(b))))
   .digest('hex')
   .slice(0, 16)
 

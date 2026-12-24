@@ -8,6 +8,7 @@ import { join } from 'node:path'
 import { pathToFileURL } from 'node:url'
 import { distDir } from './artifacts.mjs'
 import { createReporter, skip } from './reporter.mjs'
+import { Readable } from 'node:stream'
 
 const home = mkdtempSync(join(tmpdir(), 'helmd-settings-'))
 process.env.DSH_HOME = home
@@ -47,6 +48,27 @@ await report.check('saveSettings keeps the stored toolbox group when saving othe
   assert.equal(saved.toolbox.modelInstall, true, 'toolbox survives an unrelated save')
   const onDisk = JSON.parse(readFileSync(settings.settingsPath(), 'utf8'))
   assert.equal(onDisk.toolbox.modelInstall, true, 'toolbox survives on disk too')
+})
+
+await report.check('settings write failures throw and the API reports failure instead of a non-effective value', async () => {
+  const blocked = join(home, 'blocked-home')
+  writeFileSync(blocked, 'not a directory')
+  process.env.DSH_HOME = blocked
+  try {
+    assert.throws(() => settings.saveSettings({ toolbox: { modelInstall: true } }))
+    const { registerHelmdApi } = await import(pathToFileURL(join(distDir, 'api-routes.js')).href)
+    const routes = new Map()
+    registerHelmdApi({ webServer: { register(route) { routes.set(route.path, route.handler) } } })
+    const req = Readable.from([JSON.stringify({ toolbox: { modelInstall: true } })])
+    req.method = 'POST'; req.headers = { 'content-type': 'application/json' }
+    let result
+    const res = { setHeader() {}, end(text) { result = JSON.parse(text) } }
+    await routes.get('/api/helmd/settings')(req, res)
+    assert.equal(res.statusCode, 500); assert.equal(result.ok, false)
+    assert.equal(settings.loadSettings().toolbox.modelInstall, false)
+  } finally { process.env.DSH_HOME = home }
+  assert.equal(settings.saveSettings({ toolbox: { modelInstall: false } }).toolbox.modelInstall, false)
+  assert.equal(settings.loadSettings().toolbox.modelInstall, false)
 })
 
 rmSync(home, { recursive: true, force: true })

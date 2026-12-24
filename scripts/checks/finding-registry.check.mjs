@@ -9,6 +9,7 @@ import { join } from 'node:path'
 import { pathToFileURL } from 'node:url'
 import { distDir } from './artifacts.mjs'
 import { createReporter, skip } from './reporter.mjs'
+import { checkCaseIntegrity } from './case-integrity.mjs'
 
 const entry = join(distDir, 'case.js')
 if (!existsSync(entry)) skip('finding-registry', 'need packages/helmd/dist (run pnpm build)')
@@ -39,7 +40,7 @@ await report.check('critical with two independent evidence ids is accepted', asy
     title: 'two evidence critical', detail: 'd', evidenceIds: ['E-001', 'E-002'], severity: 'critical', repro: 'cmd',
   })
   assert.equal(recorded.finding.severity, 'critical')
-  assert.equal(recorded.finding.status, 'verified')
+  assert.equal(recorded.finding.status, 'candidate')
 })
 
 await report.check('CVSS overrides the asserted severity and keeps it for audit', async () => {
@@ -134,5 +135,28 @@ await report.check('quotes are bound to real evidence and remain separate from t
   assert.equal(row.status, 'candidate')
 })
 
+await checkCaseIntegrity(report, caseApi, home)
+await report.check('merge never promotes without explicit status, and update retains evidence/confidence/CVSS limits', async () => {
+  const dir = freshCase('update-integrity')
+  const input = { title: 'candidate default', detail: 'observed', evidenceIds: ['E-001'], severity: 'low', confidence: 'unverified' }
+  const first = await caseApi.recordFinding(dir, input)
+  assert.equal(first.finding.status, 'candidate')
+  const second = await caseApi.recordFinding(dir, { ...input, severity: 'critical', evidenceIds: ['E-002', 'E-003'], confidence: 'confirmed' })
+  assert.equal(second.finding.status, 'candidate')
+  assert.equal(second.finding.severity, 'medium', 'merging must not discard existing unverified confidence')
+  const updated = await caseApi.updateFinding(dir, first.finding.id, { severity: 'critical', status: 'verified' })
+  assert.equal(updated.severity, 'medium')
+  const single = await caseApi.recordFinding(dir, { title: 'one evidence', detail: 'd', evidenceIds: ['E-001'], severity: 'low' })
+  assert.equal((await caseApi.updateFinding(dir, single.finding.id, { severity: 'critical' })).severity, 'high')
+  const cvss = await caseApi.recordFinding(dir, { title: 'scored', detail: 'd', evidenceIds: ['E-001', 'E-002'], severity: 'low', cvss: 4.2 })
+  assert.equal((await caseApi.updateFinding(dir, cvss.finding.id, { severity: 'critical' })).severity, 'medium')
+  const merged = await caseApi.recordFinding(dir, { title: 'scored', detail: 'same', evidenceIds: ['E-001', 'E-002'], severity: 'critical' })
+  assert.equal(merged.finding.severity, 'medium', 'merge must retain the authoritative CVSS score')
+  await caseApi.recordFinding(dir, { title: 'scored', detail: 'same', evidenceIds: ['E-001', 'E-002'], severity: 'critical', cvssVector: 'CVSS:3.1/AV:N/AC:L/PR:N/UI:N/S:U/C:H/I:H/A:H' })
+  const rescored = await caseApi.recordFinding(dir, { title: 'scored', detail: 'same', evidenceIds: ['E-001', 'E-002'], severity: 'critical', cvss: 2.1 })
+  assert.equal(rescored.finding.cvssVector, undefined, 'a new scalar score supersedes the old vector')
+  assert.equal(rescored.finding.severity, 'low')
+  assert.equal((await caseApi.updateFinding(dir, cvss.finding.id, { severity: 'critical' })).severity, 'low')
+})
 rmSync(home, { recursive: true, force: true })
 report.finish()

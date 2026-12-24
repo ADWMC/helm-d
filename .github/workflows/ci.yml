@@ -49,8 +49,45 @@ jobs:
       - name: Checks
         run: pnpm test:checks
 
-      # In a dev checkout dist/ is plaintext, so verify-pack skips by design.
-      # Release gates must run: node scripts/verify-pack.mjs --require-sealed
-      # Real-host validation is separate: scripts/verify-machine.mjs (docs/development.md).
-      - name: Pack smoke (dev state)
-        run: pnpm test:pack
+      - name: Sealed package and source consistency
+        run: node scripts/check-sealed.mjs
+
+  host-runtime:
+    name: real host (${{ matrix.dsh }})
+    runs-on: windows-latest
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        dsh: [0.3.0-rc.4, 0.3.0-rc.5, 0.4.0-alpha.1]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+        with:
+          version: 11.7.0
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 26.14.0
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - name: Install isolated host
+        run: npm install --prefix output/dsh-host @deepseek-ai/dsh@${{ matrix.dsh }} --no-audit --no-fund
+      - name: Build sealed development artifact
+        shell: pwsh
+        run: |
+          $env:DSH_HOST_STANDARD_YML=(Resolve-Path scripts/checks/fixtures/host-standard-c218f397bd59.patch.yml).Path
+          $env:DSH_HOST_VERSION='0.3.0-rc.5'
+          ./scripts/repack.ps1 -Development
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          pnpm build
+      - name: Host checks
+        env:
+          DSH_NODE_MODULES: ${{ github.workspace }}/output/dsh-host/node_modules
+        run: pnpm test:checks
+      - name: Install, cold start, shell and restart
+        run: node scripts/verify-machine.mjs --host output/dsh-host --artifact dist-tgz/dev/helmd.tgz --output output/host-runtime
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: host-runtime-${{ matrix.dsh }}
+          path: output/host-runtime/run-*/report.json

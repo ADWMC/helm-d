@@ -171,6 +171,8 @@ export interface RequestInit {
   method: string
   headers: Record<string, string>
   body?: string
+  /** Bound bytes received before buffering; also applies after redirects. */
+  maxBytes?: number
   /** Called on every redirect before any connection to the new destination. */
   redirectGuard?: (next: URL) => boolean
 }
@@ -207,7 +209,19 @@ export async function requestBuffer(
       ...(agent !== undefined ? { agent } : {}),
     }, (res: IncomingMessage) => {
       const chunks: Buffer[] = []
-      res.on('data', (chunk: Buffer) => chunks.push(chunk))
+      const limit = init.maxBytes ?? 8 * 1024 * 1024
+      let received = 0
+      if (Number(res.headers['content-length']) > limit) {
+        res.destroy()
+        reject(new Error(`response exceeds ${limit} bytes`))
+        return
+      }
+      res.on('data', (chunk: Buffer) => {
+        received += chunk.length
+        if (received > limit) res.destroy(new Error(`response exceeds ${limit} bytes`))
+        else chunks.push(chunk)
+      })
+      res.once('aborted', () => reject(new Error('response aborted before completion')))
       res.once('end', () => {
         const status = res.statusCode ?? 0
         const location = res.headers.location

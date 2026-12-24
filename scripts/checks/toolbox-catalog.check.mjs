@@ -11,6 +11,7 @@ import { join } from 'node:path'
 import { pathToFileURL } from 'node:url'
 import { distDir } from './artifacts.mjs'
 import { createReporter, skip } from './reporter.mjs'
+import { checkArchiveSafety } from './review-regressions.mjs'
 
 const catalogEntry = join(distDir, 'toolbox', 'catalog.js')
 const registryEntry = join(distDir, 'toolbox', 'registry.js')
@@ -120,5 +121,13 @@ await report.check('local command probe is read-only, cached, and reports missin
   assert.equal(health.probeCommand('definitely-not-a-real-tool-xyz').status, 'missing')
 })
 
+await checkArchiveSafety(report, installer, home)
+await report.check('short recommendation keys match words instead of fragments', async () => {
+  let recommend
+  toolbox.registerToolboxTools({ tools: { register: (def) => { if (def.name === 'tool_recommend') recommend = def } } })
+  const text = await recommend.execute({ query: 'describe the shipping script' })
+  assert.doesNotMatch(text, /DES 常量解密/)
+  assert.match(await recommend.execute({ query: 'des' }), /DES 常量解密/)
+})
 rmSync(home, { recursive: true, force: true })
 report.finish()

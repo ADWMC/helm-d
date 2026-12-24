@@ -21,6 +21,7 @@ import { dirname, join } from 'node:path'
 import { fileURLToPath, pathToFileURL } from 'node:url'
 import { distDir, distReady } from './artifacts.mjs'
 import { createReporter, skip } from './reporter.mjs'
+import { checkBoundedAsar } from './review-regressions.mjs'
 
 // The committed archive fixture supplies the host; only the build is required,
 // so a machine without an npm-global dsh still exercises this contract.
@@ -34,6 +35,9 @@ const { readAsarEntry, evaluateHealth } = await import(pathToFileURL(join(distDi
 
 const archive = join(fixtures, 'desktop-app.asar')
 const ENTRY = 'dsh/node_modules/@deepseek-ai/dsh-web-app/presets/standard.patch.yml'
+await checkBoundedAsar(report, readAsarEntry, archive, ENTRY)
+const generator = await import(pathToFileURL(join(here, '..', 'gen-preset.mjs')).href)
+await checkBoundedAsar(report, generator.readAsarEntry, archive, ENTRY)
 const oldest = manifest.hosts[0]
 // This archive is a captured desktop 0.2.2-rc.5 install. Newer npm hosts
 // have their own published-standard fixtures in the manifest.
@@ -70,7 +74,11 @@ await report.check('an unpacked entry is read from the app.asar.unpacked sibling
     // Hand-built minimal archive: the shipped reader ignores the pickled frame,
     // so the frame bytes are placeholders; what matters is the map and the flag.
     const json = JSON.stringify({ files: { 'a.txt': { size: 5, offset: '0', unpacked: true } } })
-    const frame = Buffer.from([4, 0, 0, 0, 0x8c, 1, 0, 0, 0x88, 1, 0, 0, 0x82, 1, 0, 0])
+    const frame = Buffer.alloc(16)
+    frame.writeUInt32LE(4, 0)
+    frame.writeUInt32LE(Math.ceil((json.length + 8) / 4) * 4, 4)
+    frame.writeUInt32LE(frame.readUInt32LE(4) - 4, 8)
+    frame.writeUInt32LE(json.length, 12)
     const arc = join(home, 'x.asar')
     writeFileSync(arc, Buffer.concat([frame, Buffer.from(json)]))
     mkdirSync(join(home, 'x.asar.unpacked'), { recursive: true })
@@ -177,12 +185,12 @@ try {
   // CLI-launched hosts (npm-flat and pnpm's virtual store) name the running
   // dsh entry in process.argv[1]; the sibling dsh-web-app package must be found
   // without env overrides so an isolated install self-heals on boot.
-  await report.check('a CLI-launched host resolves its sibling standard (flat and pnpm layouts)', () => {
+  await report.check('a CLI-launched host prefers its sibling standard over an available desktop (flat and pnpm layouts)', () => {
     const presetProbe = join(home, 'cli-preset.patch.yml')
     copyFileSync(matchedPreset, presetProbe)
     const priorArgv = process.argv[1]
     process.env.PATH = ''
-    process.env.DSH_DESKTOP_APP_ASAR = ''
+    process.env.DSH_DESKTOP_APP_ASAR = archive
     process.env.DSH_HOST_STANDARD_YML = ''
     process.env.HELMD_AUTO_HEAL = '0'
     process.env.HELMD_PRESET_PATCH = presetProbe

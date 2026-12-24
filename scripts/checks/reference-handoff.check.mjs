@@ -5,6 +5,7 @@ import { join } from 'node:path'
 import { pathToFileURL } from 'node:url'
 import { distDir } from './artifacts.mjs'
 import { createReporter } from './reporter.mjs'
+import { checkReferenceRepairs } from './review-regressions.mjs'
 
 const dir = mkdtempSync(join(tmpdir(), 'helmd-ref-handoff-'))
 process.env.HELMD_TOOLS_DIR = dir
@@ -89,6 +90,7 @@ try {
     const later = await assemble()
     assert.equal(later.sections.find(s => s.name === 'helmd:reference-preview')?.text, '', 'old preview must be explicitly withdrawn')
   })
+  await checkReferenceRepairs(report, tools, advisory, dir)
 } finally {
   rmSync(dir, { recursive: true, force: true })
 }

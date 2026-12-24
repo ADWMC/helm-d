@@ -8,7 +8,6 @@ import { registerRouterTools } from './router.js'
 import { registerCaseflowTools } from './tools/caseflow.js'
 import { registerCaseContext } from './case-context.js'
 import { registerToolboxTools } from './tools/toolbox.js'
-import { registerIcaContext } from './ica-context.js'
 import { registerGate } from './gate.js'
 
 export const name = 'helmd'
@@ -23,10 +22,6 @@ export function apply(ctx: Context): void {
   // Persistence wrap covers registered tools; Case ledger operations opt out.
   const unwrap = applyPersistenceWrap(ctx)
   try {
-    // ICA context: behavior demonstrations as durable user-role snapshot (L2).
-    // Registered before everything else — it needs systemPrompt only.
-    registerIcaContext(ctx)
-
     // First request also exposes the reference router and reader: an invisible
     // tool cannot be called merely because the persona asks for it.
     applyBootstrapFilter(ctx, {

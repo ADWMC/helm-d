@@ -99,17 +99,21 @@ function referenceState(sessionId: string): Map<string, number> {
   return paths
 }
 
-function saveReferenceState(sessionId: string): void {
+function saveReferenceState(sessionId: string): string | undefined {
   const path = receiptPath(sessionId)
-  mkdirSync(dirname(path), { recursive: true })
-  writeFileSync(path, JSON.stringify({ paths: Object.fromEntries(referenceState(sessionId)), route: routedReferences.get(sessionId) }), 'utf8')
+  try {
+    mkdirSync(dirname(path), { recursive: true })
+    writeFileSync(path, JSON.stringify({ paths: Object.fromEntries(referenceState(sessionId)), route: routedReferences.get(sessionId) }), 'utf8')
+  } catch (error) {
+    return `WARNING: reference receipt is in memory only; persistence failed: ${error instanceof Error ? error.message : String(error)}`
+  }
 }
 
-export function markRoutedReference(sessionId: string | undefined, path: string): void {
+export function markRoutedReference(sessionId: string | undefined, path: string): string | undefined {
   if (!sessionId) return
   referenceState(sessionId)
   routedReferences.set(sessionId, path)
-  saveReferenceState(sessionId)
+  return saveReferenceState(sessionId)
 }
 
 export function routedReference(sessionId: string | undefined): string | undefined {
@@ -119,7 +123,7 @@ export function routedReference(sessionId: string | undefined): string | undefin
 }
 
 /** A paginated reference earns a receipt only after every page was delivered. */
-export function markReferencePage(sessionId: string | undefined, path: string, offset: number, total: number, pageSize: number): void {
+export function markReferencePage(sessionId: string | undefined, path: string, offset: number, total: number, pageSize: number): string | undefined {
   if (!sessionId || offset >= total || offset < 0 || offset % pageSize !== 0) return
   const key = `${sessionId}\u0000${path}`
   const pages = pageReads.get(key) ?? new Set<number>()
@@ -127,22 +131,23 @@ export function markReferencePage(sessionId: string | undefined, path: string, o
   pageReads.set(key, pages)
   if (pages.size >= Math.ceil(total / pageSize)) {
     pageReads.delete(key)
-    markReferenceLoaded(sessionId, path)
+    return markReferenceLoaded(sessionId, path)
   }
 }
 
 /** Receipts are issued only after a reference tool has returned real content. */
-export function markReferenceLoaded(sessionId: string | undefined, path: string): void {
+export function markReferenceLoaded(sessionId: string | undefined, path: string): string | undefined {
   if (!sessionId) return
   const paths = referenceState(sessionId)
   paths.set(path, (paths.get(path) ?? 0) + 1)
   loadedReferences.delete(sessionId)
   loadedReferences.set(sessionId, paths)
-  saveReferenceState(sessionId)
+  const warning = saveReferenceState(sessionId)
   if (loadedReferences.size > MAX_PENDING_SESSIONS) {
     const oldest = loadedReferences.keys().next().value
     if (oldest !== undefined) loadedReferences.delete(oldest)
   }
+  return warning
 }
 
 export function hasLoadedReference(sessionId: string | undefined): boolean {

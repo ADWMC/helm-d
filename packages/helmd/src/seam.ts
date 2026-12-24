@@ -143,7 +143,7 @@ export async function readTextSeam(ctx: Context, absPath: string): Promise<strin
     const sealed = readSealedByAbsPath(absPath)
     if (sealed !== undefined) return sealed
   }
-  const fs = ctx.get('fs')
+  const fs = safeService<{ resolve?: (path: string) => unknown; readText?: (target: unknown) => string | Promise<string> }>(ctx, 'fs')
   if (fs != null && typeof fs.resolve === 'function' && typeof fs.readText === 'function') {
     const target = await fs.resolve(absPath)
     return await fs.readText(target)

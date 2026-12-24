@@ -124,6 +124,13 @@ await report.check('every workbench route is registered', () => {
     assert.ok(routes.has(`exact\u0000${ROUTE_BASE}/${name}`), `missing route: ${ROUTE_BASE}/${name}`)
   }
 })
+await report.check('gate mutations reject GET and non-JSON POST without changing state', async () => {
+  for (const action of ['skip', 'retry']) {
+    assert.equal((await call(`${ROUTE_BASE}/gate/${action}`)).status, 405)
+    assert.equal((await call(`${ROUTE_BASE}/gate/${action}`, { method: 'POST' })).status, 415)
+    assert.equal((await post(`${ROUTE_BASE}/gate/${action}`, {})).status, 200)
+  }
+})
 
 await report.check('GET /tools answers 200, not the injection-guard 500', async () => {
   const { status, payload } = await call(`${ROUTE_BASE}/tools`)

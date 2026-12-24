@@ -71,7 +71,6 @@ export function stripHarnessPersona(text: string): string {
     .replace(/You are a coding agent powered by the \{\{model\}\} model\. Your working directory is \{\{cwd\}\}\.?\s*/gi, 'Working directory: {{cwd}}. ')
     .replace(/You are a coding agent powered by the [^\n.]+ model, running on the DeepSeek Harness\.?\s*/gi, '')
     .replace(/You are a coding agent powered by the [^\n.]+ model\.?\s*/gi, '')
-    .replace(/[ \t]{2,}/g, ' ')
     .replace(/ \n/g, '\n')
     .trim()
 }

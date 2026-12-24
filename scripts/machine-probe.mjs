@@ -29,6 +29,11 @@ export async function apply(ctx) {
     const names = [...view.keys()].sort()
     assert.deepEqual(names, [process.platform === 'win32' ? 'pwsh' : 'bash', 'read', 'route_task', 'read_reference'].sort())
     results.push('cold-four-tools')
+    const shell = view.get(process.platform === 'win32' ? 'pwsh' : 'bash')
+    const shellResult = await shell.execute({ command: process.platform === 'win32' ? "Write-Output 'helmd-host-shell-ok'" : "printf 'helmd-host-shell-ok\\n'", description: 'Verify isolated host shell execution', timeoutMs: 10000 }, { agent, signal: AbortSignal.timeout(20000) })
+    assert.match(typeof shellResult === 'string' ? shellResult : JSON.stringify(shellResult), /helmd-host-shell-ok/)
+    if (typeof shellResult === 'object' && shellResult !== null && 'exitCode' in shellResult) assert.equal(shellResult.exitCode, 0)
+    results.push('real-shell-execution')
     const execute = async (name, args) => {
       const tool = view.get(name)
       assert.ok(tool, `missing ${name}`)

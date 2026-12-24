@@ -11,7 +11,8 @@ import { existsSync, readFileSync, readdirSync } from 'node:fs'
 import { homedir } from 'node:os'
 import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
-import { repoRoot } from './artifacts.mjs'
+import { createRequire } from 'node:module'
+import { repoRoot, hostSessionEntry } from './artifacts.mjs'
 import { createReporter } from './reporter.mjs'
 
 const report = createReporter('ui-tokens')
@@ -21,11 +22,17 @@ const client = readFileSync(clientPath, 'utf8')
 const used = [...new Set([...client.matchAll(/var\((--dsw-[a-z0-9-]+)/g)].map((match) => match[1]))]
 const definedOf = (css) => new Set([...css.matchAll(/(--dsw-[a-z0-9-]+)\s*:/g)].map((match) => match[1]))
 
+const entry = hostSessionEntry()
+const hostRequire = entry ? createRequire(entry) : null
+const hostPackage = name => hostRequire ? dirname(hostRequire.resolve(`${name}/package.json`)) : null
+const frontend = hostPackage('@deepseek-ai/dsh-web-frontend')
+const theme = hostPackage('@deepseek-ai/dsh-client-ui-theme')
 const candidates = [
+  ...(frontend ? [join(frontend, 'dist', 'assets')] : []),
   join(process.env.APPDATA ?? join(homedir(), 'AppData', 'Roaming'), 'npm', 'node_modules', '@deepseek-ai', 'dsh', 'node_modules', '@deepseek-ai', 'dsh-web-frontend', 'dist', 'assets'),
   join('/usr/local/lib/node_modules', '@deepseek-ai', 'dsh', 'node_modules', '@deepseek-ai', 'dsh-web-frontend', 'dist', 'assets'),
 ]
-const themeClient = join(process.env.APPDATA ?? join(homedir(), 'AppData', 'Roaming'), 'npm', 'node_modules', '@deepseek-ai', 'dsh', 'node_modules', '@deepseek-ai', 'dsh-client-ui-theme', 'lib', 'client.js')
+const themeClient = theme ? join(theme, 'lib', 'client.js') : join(process.env.APPDATA ?? join(homedir(), 'AppData', 'Roaming'), 'npm', 'node_modules', '@deepseek-ai', 'dsh', 'node_modules', '@deepseek-ai', 'dsh-client-ui-theme', 'lib', 'client.js')
 const assets = candidates.find((dir) => existsSync(dir))
 const cssFiles = assets === undefined ? [] : readdirSync(assets).filter((name) => name.endsWith('.css'))
 const installedCss = [

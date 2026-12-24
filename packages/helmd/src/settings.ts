@@ -101,12 +101,10 @@ export function saveSettings(patch: unknown): HelmdSettings {
     toolbox: { ...current.toolbox, ...(src.toolbox !== null && typeof src.toolbox === 'object' ? src.toolbox : {}) },
   }
   const next = normalizeSettings(merged)
-  try {
-    const path = settingsPath()
-    mkdirSync(dirname(path), { recursive: true })
-    const temp = `${path}.${process.pid}.tmp`
-    writeFileSync(temp, JSON.stringify(next, null, 2), 'utf8')
-    renameSync(temp, path)
-  } catch { /* read-only home: the merged value still governs this process */ }
+  const path = settingsPath()
+  mkdirSync(dirname(path), { recursive: true })
+  const temp = `${path}.${process.pid}.tmp`
+  writeFileSync(temp, JSON.stringify(next, null, 2), 'utf8')
+  renameSync(temp, path)
   return next
 }

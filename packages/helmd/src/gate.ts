@@ -50,6 +50,15 @@ let hold: 'authorized-unstarred' | undefined
  *  globally (health entry), so without this flag a non-helmd session could
  *  start a device flow just by polling /api/helmd/gate. */
 let gateRegistered = false
+let flowStarting = false
+let heartbeat: ReturnType<typeof setInterval> | undefined
+let gateScopes = 0
+
+function cancelFlow(): void {
+  pollGeneration++
+  flowStarting = false
+  pollAbort?.abort()
+}
 
 // Persona section lifecycle. The disposer is what makes the profile switch hot:
 // disposing and re-registering under the same name emits `system-prompt/change`,
@@ -62,7 +71,7 @@ let personaDispose: (() => void) | undefined
  *  poll is aborted immediately — zero GitHub traffic after skip. */
 export function skipThisLaunch(): void {
   launchSkipped = true
-  pollAbort?.abort()
+  cancelFlow()
   activeSession = undefined
   lastFlowError = undefined
   flowFailures = 0
@@ -93,12 +102,6 @@ export function gateStatus(): Record<string, unknown> {
       retryAt: nextFlowAt > Date.now() ? new Date(nextFlowAt).toISOString() : undefined,
     }
   }
-  // Re-issue the device session when it expired — the panel poll is the
-  // heartbeat; without this the panel sticks at "生成中…" after expiry.
-  if (!isUnlocked() && !launchSkipped && hold === undefined &&
-      (activeSession === undefined || Date.now() >= activeSession.expiresAt)) {
-    ensureFlow()
-  }
   return {
     gating: isGating(),
     unlocked: isUnlocked(),
@@ -123,7 +126,8 @@ export function retryFlow(): Record<string, unknown> {
   flowFailures = 0
   nextFlowAt = 0
   activeSession = undefined
-  pollAbort?.abort()
+  cancelFlow()
+  ensureFlow()
   return gateStatus()
 }
 
@@ -197,6 +201,7 @@ export function backoffMs(failures: number): number {
  *  Network failures back off (30s → 60s → 120s → 240s → 5min); an authorized
  *  session that never saw a star holds instead of issuing a fresh code. */
 function ensureFlow(): void {
+  if (!gateRegistered || isUnlocked() || launchSkipped || flowStarting) return
   if (hold !== undefined) return
   if (Date.now() < nextFlowAt) return
   if (activeSession !== undefined && Date.now() < activeSession.expiresAt) return
@@ -204,9 +209,12 @@ function ensureFlow(): void {
   const generation = ++pollGeneration
   const controller = new AbortController()
   pollAbort = controller
+  flowStarting = true
   void (async () => {
     try {
       const session = await startDeviceFlow()
+      if (generation !== pollGeneration) return
+      flowStarting = false
       activeSession = session
       lastFlowError = undefined
       flowFailures = 0
@@ -233,6 +241,7 @@ function ensureFlow(): void {
       }
     } catch (error) {
       if (generation !== pollGeneration) return
+      flowStarting = false
       // Expired/cancelled/skipped: clear so a later poll can re-issue.
       activeSession = undefined
       clearAnnouncement()
@@ -300,6 +309,22 @@ export function registerGate(ctx: Context): void {
   // keyword — the model read activation as a gate-status request — and kept
   // star wording in every session even after unlock.
   gateRegistered = true
+  gateScopes++
+  if (!heartbeat) {
+    heartbeat = setInterval(ensureFlow, 5000)
+    heartbeat.unref()
+  }
+  const host = ctx as unknown as { on: (event: 'dispose', listener: () => void) => void }
+  host.on('dispose', () => {
+    gateScopes--
+    if (gateScopes > 0) return
+    gateRegistered = false
+    clearInterval(heartbeat)
+    heartbeat = undefined
+    cancelFlow()
+    activeSession = undefined
+    clearAnnouncement()
+  })
   ensureFlow()
 }
 

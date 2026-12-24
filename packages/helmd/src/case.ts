@@ -3,8 +3,9 @@
 // a session (exec.agent.id) to its active case dir for convenience.
 
 import { createHash } from 'node:crypto'
-import { createReadStream, existsSync, mkdirSync, readFileSync, realpathSync, unlinkSync, writeFileSync } from 'node:fs'
-import { mkdir, copyFile, writeFile, appendFile, readFile, readdir, rename } from 'node:fs/promises'
+import { constants, createReadStream, existsSync, mkdirSync, readFileSync, realpathSync, unlinkSync, writeFileSync } from 'node:fs'
+import { mkdir, copyFile, writeFile, appendFile, readFile, readdir, rename, rmdir } from 'node:fs/promises'
+import { setTimeout as delay } from 'node:timers/promises'
 import { homedir } from 'node:os'
 import { basename, dirname, isAbsolute, join, resolve } from 'node:path'
 import { assertWithinRoot } from './seam.js'
@@ -20,6 +21,28 @@ export interface CaseInfo {
 }
 
 const bindings = new Map<string, CaseInfo>()
+
+/** Directory creation also serializes separate host processes. An abandoned
+ * lock fails closed instead of guessing whether its writer is still alive. */
+async function withCaseLock<T>(caseDir: string, ledger: 'evidence' | 'findings', action: () => Promise<T>): Promise<T> {
+  const lock = assertWithinRoot(join(resolve(caseDir), `.${ledger}.lock`), resolve(caseDir))
+  const deadline = Date.now() + 10_000
+  for (;;) {
+    try {
+      await mkdir(lock)
+      break
+    } catch (error) {
+      if ((error as NodeJS.ErrnoException).code !== 'EEXIST') throw error
+      if (Date.now() >= deadline) throw new Error(`case ledger locked: ${lock}; if no writer is running, remove the abandoned lock directory`)
+      await delay(10)
+    }
+  }
+  try {
+    return await action()
+  } finally {
+    await rmdir(lock)
+  }
+}
 
 /** $DSH_HOME/storages/helmd/sessions/<sha256(sessionId)>.json */
 function sessionBindingPath(sessionId: string): string {
@@ -129,10 +152,27 @@ export async function createCaseDir(opts: {
 }): Promise<CaseInfo> {
   const base = casesRoot(opts.root)
   const hint = slugify(opts.goal || basename(opts.samples[0] ?? ''))
-  let name = `${today()}-${hint}`
-  for (let i = 2; existsSync(join(base, name)); i++) name = `${today()}-${hint}-${i}`
-
-  const dir = join(base, name)
+  const sampleNames = new Set<string>()
+  for (const sample of opts.samples) {
+    if (!existsSync(sample)) throw new Error(`sample not found: ${sample}`)
+    const name = basename(sample).toLowerCase()
+    if (sampleNames.has(name)) throw new Error(`duplicate sample filename: ${basename(sample)}`)
+    sampleNames.add(name)
+  }
+  await mkdir(base, { recursive: true })
+  const stem = `${today()}-${hint}`
+  let name = stem
+  let dir = join(base, name)
+  for (let i = 2; ; i++) {
+    try {
+      await mkdir(dir)
+      break
+    } catch (error) {
+      if ((error as NodeJS.ErrnoException).code !== 'EEXIST') throw error
+      name = `${stem}-${i}`
+      dir = join(base, name)
+    }
+  }
   for (const sub of ['sample', 'evidence', 'scripts']) {
     await mkdir(join(dir, sub), { recursive: true })
   }
@@ -142,7 +182,7 @@ export async function createCaseDir(opts: {
   for (const sample of opts.samples) {
     if (!existsSync(sample)) throw new Error(`sample not found: ${sample}`)
     const dest = join(dir, 'sample', basename(sample))
-    await copyFile(sample, dest)
+    await copyFile(sample, dest, constants.COPYFILE_EXCL)
     const sha = await sha256File(dest)
     id++
     const eid = `E-${String(id).padStart(3, '0')}`
@@ -208,27 +248,16 @@ export async function listEvidence(caseDir: string): Promise<EvidenceEntry[]> {
     .sort((a, b) => evidenceOrder(a.id) - evidenceOrder(b.id) || a.id.localeCompare(b.id))
 }
 
-/**
- * Next evidence id for one case directory.
- *
- * The directory is scanned once per case, not once per save: this runs on the
- * tool-call path for EVERY domain tool while a case is open, and a readdir grows
- * with the evidence count. After the first scan the counter is process-local —
- * the case directory is created and owned by this process, so no external writer
- * can invalidate it. Restart safety is preserved by the initial scan.
- */
 const evidenceCounters = new Map<string, number>()
 
-/** Next E-number = max existing + 1; the scan happens once per case directory. */
+/** Next E-number considers disk writes from other host processes. */
 export async function nextEvidenceId(caseDir: string): Promise<string> {
-  const cached = evidenceCounters.get(caseDir)
-  if (cached !== undefined) {
-    const next = cached + 1
-    evidenceCounters.set(caseDir, next)
-    return `E-${String(next).padStart(3, '0')}`
-  }
-  const files = await readdir(join(caseDir, 'evidence')).catch(() => [] as string[])
-  let max = 0
+  return withCaseLock(caseDir, 'evidence', () => allocateEvidenceId(caseDir))
+}
+
+async function allocateEvidenceId(caseDir: string): Promise<string> {
+  const files = await readdir(join(caseDir, 'evidence'))
+  let max = evidenceCounters.get(caseDir) ?? 0
   for (const f of files) {
     if (f.endsWith('.meta.json')) continue
     const m = /^E-(\d+)-/.exec(f)
@@ -250,6 +279,12 @@ export async function saveEvidence(
   summary: string,
   options: { maxBytes?: number } = {},
 ): Promise<{ id: string; path: string; sha256: string; dedup?: string }> {
+  return withCaseLock(caseDir, 'evidence', () => saveEvidenceLocked(caseDir, toolLabel, content, summary, options))
+}
+
+async function saveEvidenceLocked(
+  caseDir: string, toolLabel: string, content: string, summary: string, options: { maxBytes?: number },
+): Promise<{ id: string; path: string; sha256: string; dedup?: string }> {
   const maxBytes = options.maxBytes ?? 256 * 1024
   const capped = maxBytes > 0 && content.length > maxBytes
     ? content.slice(0, maxBytes) + `\n[truncated at ${Math.round(maxBytes / 1024)}KB; full length ${content.length}]\n`
@@ -266,10 +301,10 @@ export async function saveEvidence(
       if (existingId) return { id: `E-${existingId}`, path: join(caseDir, 'evidence', f), sha256: sha, dedup: `E-${existingId}` }
     }
   }
-  const id = await nextEvidenceId(caseDir)
+  const id = await allocateEvidenceId(caseDir)
   const safeTool = toolLabel.replace(/[^a-zA-Z0-9_-]+/g, '_').slice(0, 40) || 'output'
   const path = join(caseDir, 'evidence', `${id}-${safeTool}.txt`)
-  await writeFile(path, capped, 'utf8')
+  await writeFile(path, capped, { encoding: 'utf8', flag: 'wx' })
   // Content-addressed chain (T-06): each meta points at the previous evidence
   // hash. The chain is audit metadata, not a security signature.
   const metas = await listEvidenceMeta(caseDir)
@@ -493,7 +528,7 @@ function findingsPath(caseDir: string): string {
 }
 
 function normalizeKey(value: string | undefined): string {
-  return (value ?? '').toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim()
+  return (value ?? '').toLowerCase().replace(/[^\p{L}\p{N}]+/gu, ' ').trim()
 }
 
 /** Stable dedup key: vuln class + target + normalized title (xalgorix/VulnClaw). */
@@ -630,7 +665,20 @@ export async function assessFindings(caseDir: string): Promise<(Finding & { asse
 }
 
 async function saveFindings(caseDir: string, findings: Finding[]): Promise<void> {
-  await writeFile(findingsPath(caseDir), JSON.stringify(findings, null, 2), 'utf8')
+  const temp = `${findingsPath(caseDir)}.${process.pid}.tmp`
+  await writeFile(temp, JSON.stringify(findings, null, 2), 'utf8')
+  // Windows readers and scanners can briefly deny replacement even while the
+  // writer owns the ledger lock. Keep atomic replacement and bound the retry.
+  for (let attempt = 0; ; attempt++) {
+    try {
+      await rename(temp, findingsPath(caseDir))
+      break
+    } catch (error) {
+      const code = (error as NodeJS.ErrnoException).code
+      if (process.platform !== 'win32' || !['EPERM', 'EACCES', 'EBUSY'].includes(code ?? '') || attempt >= 9) throw error
+      await delay(50)
+    }
+  }
 }
 
 /** Record one finding with severity/status/confidence rules.
@@ -638,8 +686,12 @@ async function saveFindings(caseDir: string, findings: Finding[]): Promise<void>
  *  - unverified confidence caps severity at medium; critical/high need >= 2
  *    independent evidence ids, otherwise they are downgraded one band.
  *  - identical vuln class + target + normalized title merges into the existing
- *    finding (evidence union, max severity, seen_count). */
+ *    finding (evidence union, severity constraints, seen_count). */
 export async function recordFinding(caseDir: string, input: FindingInput): Promise<RecordedFinding> {
+  return withCaseLock(caseDir, 'findings', () => recordFindingLocked(caseDir, input))
+}
+
+async function recordFindingLocked(caseDir: string, input: FindingInput): Promise<RecordedFinding> {
   if (isProtectionFinding(input.title, input.detail, input.vulnClass) && input.status !== 'candidate') {
     throw new Error('protection finding requires candidate status until an independent verifier exists')
   }
@@ -702,7 +754,7 @@ export async function recordFinding(caseDir: string, input: FindingInput): Promi
   }
 
   const findings = await loadFindings(caseDir)
-  const status: FindingStatus = isFindingStatus(input.status) ? input.status : 'verified'
+  const status: FindingStatus = isFindingStatus(input.status) ? input.status : 'candidate'
   const key = findingKey({ vulnClass: input.vulnClass ?? '', target: input.target, title })
   const existing = findings.find((finding) => findingKey(finding) === key)
   const nowIso = new Date().toISOString()
@@ -719,12 +771,16 @@ export async function recordFinding(caseDir: string, input: FindingInput): Promi
     if (input.pocId !== undefined && input.pocId.trim() !== '') existing.pocId = input.pocId.trim()
     if (input.repro !== undefined && input.repro.trim() !== '') existing.repro = input.repro.trim()
     if (evidenceHash !== undefined) existing.evidenceHash = evidenceHash
-    if (cvssScore !== undefined) existing.cvss = cvssScore
+    if (cvssScore !== undefined) {
+      existing.cvss = cvssScore
+      if (parsedVector === undefined) delete existing.cvssVector
+    }
     if (input.cvssVector !== undefined && input.cvssVector.trim() !== '') existing.cvssVector = input.cvssVector.trim()
     existing.seenCount += 1
     existing.updatedAt = nowIso
-    if (SEVERITY_RANK[severity] > SEVERITY_RANK[existing.severity]) existing.severity = severity
-    if (STATUS_STRENGTH[status] > STATUS_STRENGTH[existing.status] && existing.status === 'candidate') existing.status = status
+    if (cvssScore !== undefined || SEVERITY_RANK[severity] > SEVERITY_RANK[existing.severity]) existing.severity = severity
+    existing.severity = constrainedSeverity(existing.severity, existing)
+    if (input.status !== undefined && STATUS_STRENGTH[status] > STATUS_STRENGTH[existing.status] && existing.status === 'candidate') existing.status = status
     await saveFindings(caseDir, findings)
     await appendTimeline(caseDir, `FINDING merge — ${existing.id} ${title} (+${evidenceIds.join(', ')})`)
     return { finding: existing, merged: true, notes }
@@ -774,10 +830,25 @@ export async function recordFinding(caseDir: string, input: FindingInput): Promi
 
 /** Update one finding's triage state/severity (lifecycle: candidate → verified
  *  → rejected/duplicate/wontfix). Evidence and repro are immutable here. */
+function constrainedSeverity(severity: FindingSeverity, finding: Finding): FindingSeverity {
+  const vector = finding.cvssVector ? parseCvssVector(finding.cvssVector) : undefined
+  if (vector) severity = vector.severity
+  else if (finding.cvss !== undefined) severity = cvssToSeverity(Math.max(0, Math.min(10, finding.cvss)))
+  severity = severityAtMost(severity, finding.confidence === 'unverified' ? 'medium' : 'critical')
+  if ((severity === 'critical' || severity === 'high') && finding.evidenceIds.length < 2) severity = downgradeOne(severity)
+  return severity
+}
+
 export async function updateFinding(
   caseDir: string,
   id: string,
   patch: { status?: FindingStatus; severity?: FindingSeverity; note?: string },
+): Promise<Finding | undefined> {
+  return withCaseLock(caseDir, 'findings', () => updateFindingLocked(caseDir, id, patch))
+}
+
+async function updateFindingLocked(
+  caseDir: string, id: string, patch: { status?: FindingStatus; severity?: FindingSeverity; note?: string },
 ): Promise<Finding | undefined> {
   const findings = await loadFindings(caseDir)
   const finding = findings.find((entry) => entry.id === id)
@@ -791,7 +862,9 @@ export async function updateFinding(
   }
   if (patch.severity !== undefined) {
     if (!isSeverity(patch.severity)) throw new Error(`unknown severity: ${String(patch.severity)}`)
-    finding.severity = patch.severity
+    const severity = constrainedSeverity(patch.severity, finding)
+    if (severity !== patch.severity) finding.assertedSeverity = patch.severity
+    finding.severity = severity
   }
   finding.updatedAt = new Date().toISOString()
   await saveFindings(caseDir, findings)

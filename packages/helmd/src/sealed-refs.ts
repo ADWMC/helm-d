@@ -41,10 +41,20 @@ function manifest(): Map<string, string> | undefined {
 /** Sealed reference content by repo-relative path, or undefined when the
  *  bundle is absent (repo dev mode) or the path is not in the bundle. */
 export function readSealedReference(relPath: string): string | undefined {
+  const key = resolveSealedReferencePath(relPath)
+  return key === undefined ? undefined : manifest()?.get(key)
+}
+
+/** Canonical receipt key must agree with the plaintext layout. */
+export function resolveSealedReferencePath(relPath: string): string | undefined {
   const m = manifest()
   if (m === undefined) return undefined
   const key = relPath.replace(/\\/g, '/').replace(/^\//, '')
-  return m.get(key)
+  if (key.split('/').includes('..')) return undefined
+  for (const candidate of [key, `${key}.md`, `${key.replace(/\/$/, '')}/index.md`]) if (m.has(candidate)) return candidate
+  if (key.includes('/')) return undefined
+  const matches = [...m.keys()].filter((path) => path.endsWith(`/${key.replace(/\.md$/, '')}.md`))
+  return matches.length === 1 ? matches[0] : undefined
 }
 
 /** Sealed content by absolute path: any path containing a `references`
@@ -62,5 +72,5 @@ export function readSealedByAbsPath(absPath: string): string | undefined {
   const rest = norm.slice(idx + marker.length)
   // Bundle keys carry NO `references/` prefix (walk() runs inside references/);
   // keep the prefixed spelling as a fallback for other bundle layouts.
-  return m.get(rest) ?? m.get(`references/${rest}`)
+  return readSealedReference(rest) ?? readSealedReference(`references/${rest}`)
 }

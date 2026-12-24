@@ -5,7 +5,7 @@ import { resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 
 import { readTextSeam, assertWithinRoot } from './seam.js'
-import { readSealedReference } from './sealed-refs.js'
+import { readSealedReference, resolveSealedReferencePath } from './sealed-refs.js'
 import { getLevel, setLevel, normalizeLevel, renderContract } from './mode.js'
 import { playbookFor } from './autonomy.js'
 import { submitAdvisory, renderAdvisoryStats, markReferencePage, markRoutedReference } from './advisory.js'
@@ -232,7 +232,7 @@ export function registerRouterTools(ctx: Context): void {
     output: { schema: { type: 'string' }, render: (_a: unknown, v: string) => [{ type: 'text', text: v }] },
     async execute(args: { domain?: string }, exec?: { agent?: { id?: string } }) {
       const { domain } = args
-      if (domain) return catalog[domain] ?? `unknown domain: ${domain}`
+      if (domain) return Object.hasOwn(catalog, domain) ? catalog[domain] : `unknown domain: ${domain}`
       const entries = Object.entries(catalog).map(([k, v]) => `${k}: ${v}`)
       entries.unshift(renderContract(getLevel(exec?.agent?.id)))
       return entries.join('\n')
@@ -266,8 +266,9 @@ export function registerRouterTools(ctx: Context): void {
           : ''
         return header + slice.join('\n') + footer
       }
-      const receipt = (path: string, text: string): void => {
-        if (text.trim()) markReferencePage(sessionId, path, offset, text.split('\n').length, MVI_MAX)
+      const deliver = (path: string, text: string): string => {
+        const warning = text.trim() ? markReferencePage(sessionId, path, offset, text.split('\n').length, MVI_MAX) : undefined
+        return mvi(text) + (warning ? `\n[${warning}]` : '')
       }
       const rel = (args.path ?? '').replace(/\\/g, '/').replace(/^\//, '').replace(/^references\//, '')
       if (rel.split('/').includes('..')) return 'REJECTED — reference path out of scope.'
@@ -277,25 +278,21 @@ export function registerRouterTools(ctx: Context): void {
       const local = resolveReferenceFile(refRoot, args.path)
       const sealed = local && existsSync(local) ? undefined : readSealedReference(rel)
       if (sealed !== undefined) {
-        receipt(rel, sealed)
-        return mvi(sealed)
+        return deliver(resolveSealedReferencePath(rel) ?? rel, sealed)
       }
       const sealedIndex = local ? undefined : readSealedReference(rel ? rel.replace(/\/?$/, '/index.md') : 'index.md')
       if (sealedIndex !== undefined) {
-        receipt(rel.replace(/\/?$/, '/index.md'), sealedIndex)
-        return mvi(sealedIndex)
+        return deliver(rel.replace(/\/?$/, '/index.md'), sealedIndex)
       }
       const target = local
       if (target) {
         assertWithinRoot(target, refRoot)
         const text = await readTextSeam(ctx, target)
-        receipt(target.slice(refRoot.length + 1).replace(/\\/g, '/'), text)
-        return mvi(text)
+        return deliver(target.slice(refRoot.length + 1).replace(/\\/g, '/'), text)
       }
       try {
         const text = await readTextSeam(ctx, raw)
-        receipt(raw.slice(refRoot.length + 1).replace(/\\/g, '/'), text)
-        return mvi(text)
+        return deliver(raw.slice(refRoot.length + 1).replace(/\\/g, '/'), text)
       } catch {
         return [
           `参考文档未找到: "${args.path}"`,
@@ -326,13 +323,14 @@ export function registerRouterTools(ctx: Context): void {
     },
     output: { schema: { type: 'string' }, render: (_a: unknown, v: string) => [{ type: 'text', text: v }] },
     async execute(args: { hint: string }, exec?: { agent?: AgentLike }) {
-      const card = renderRoute(args.hint ?? '')
+      let card = renderRoute(args.hint ?? '')
       const primary = matchRoute(args.hint ?? '')[0]?.key ?? 'tree'
       const tool = primary ? ROUTE_TOOL[primary] : undefined
       const ref = firstReference(args.hint ?? '')
       const sessionId = exec?.agent?.id ?? exec?.agent?.session?.id
       if (sessionId && primary) {
-        markRoutedReference(sessionId, ref)
+        const warning = markRoutedReference(sessionId, ref)
+        if (warning) card += `\n[${warning}]`
         submitAdvisory(sessionId, {
           key: `route-read:${primary}`,
           tier: 'recommended',

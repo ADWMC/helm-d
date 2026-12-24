@@ -8,7 +8,7 @@
 //   GET /api/helmd/profile   → armor profile catalog + active id
 //   POST /api/helmd/profile  → hot-switch the active armor profile {"id":"..."}
 //   GET /api/helmd/update    → installed vs latest release (GitHub → npm)
-//   GET /api/helmd/gate/retry → clear a hold/backoff and request a new device code
+//   POST /api/helmd/gate/retry → clear a hold/backoff and request a new device code
 
 import type { Context } from '@deepseek-ai/cordis'
 import { homedir } from 'node:os'
@@ -284,11 +284,16 @@ export function registerHelmdApi(ctx: Context, getHealth?: () => unknown): void 
   get(`${ROUTE_BASE}/gate`, () => {
     return gateStatus()
   })
-  get(`${ROUTE_BASE}/gate/skip`, () => {
-    skipThisLaunch()
-    return gateStatus()
-  })
-  get(`${ROUTE_BASE}/gate/retry`, () => retryFlow())
+  for (const action of ['skip', 'retry']) {
+    route(`${ROUTE_BASE}/gate/${action}`, async (req) => {
+      if (String(req?.method ?? 'GET').toUpperCase() !== 'POST') throw new HttpError(405, 'use POST')
+      requireJson(req)
+      await readJsonBody(req)
+      if (action === 'retry') return retryFlow()
+      skipThisLaunch()
+      return gateStatus()
+    })
+  }
 
   // Armor profile switch. GET enumerates the sealed catalog and marks the
   // active entry; POST swaps the live persona section (no host restart).

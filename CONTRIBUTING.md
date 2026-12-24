@@ -21,14 +21,16 @@ pnpm test:checks
 ```
 
 - `pnpm test:checks` 需要 `packages/helmd/dist/*.js`；刚 `repack` 后先 `pnpm build`。
+- 检查集为每项检查分配独立 `DSH_HOME`；`DSH_NODE_MODULES` 可指定目标宿主。CI 额外在三个最新通道的固定版本上执行隔离安装、真实 shell 与重启验收。
 - 没有安装 dsh 宿主时，依赖宿主的检查会 SKIP；CI 中属预期。
 - 发布包真机验收见 [开发指南的隔离真机验收](docs/development.md#隔离真机验收)，使用独立宿主与数据目录，不在操作者 profile 中执行。
-- 涉及打包时追加：
+- 涉及打包时，在仓库根目录追加（不改本地 `dist/`）：
 
 ```bash
-.\scripts\repack.ps1
-node scripts/verify-pack.mjs --require-sealed
+node scripts/check-sealed.mjs
 ```
+
+本地安装用 `pwsh -File scripts/repack.ps1 -Development`，产物在 `dist-tgz/dev/`，不可作为正式 release 资产。正式打包要求干净的 `v<version>` checkout；版本化 tgz 已存在时拒绝覆盖，其他历史 tgz 保留。
 
 报告结果时写清"跑了什么、看到什么、还有什么没验证"。不要把未运行的检查写成 PASS。
 
@@ -84,7 +86,7 @@ node scripts/verify-pack.mjs --require-sealed
 发布 checklist 在 [MAINTENANCE.md](MAINTENANCE.md) §2 与 [docs/development.md 的「发布门禁」](docs/development.md#发布门禁)；标题 / 正文格式与模板在 [docs/release-notes-template.md](docs/release-notes-template.md)。要点：
 
 - 版本必须是合法 SemVer，tag 必须等于 `v${package.json.version}`；禁止 `v0.5.1fix` 式自造后缀，prerelease 用 `-alpha.N` / `-rc.N` 并标 `--prerelease`。
-- release title 统一 `helm-d vX.Y.Z — 主题`，正文从 CHANGELOG 对应段复制（可精简，不得引入 CHANGELOG 没有的结论）。
+- release title 统一 `helm-d vX.Y.Z`，正文从 CHANGELOG 对应段复制（可精简，不得引入 CHANGELOG 没有的结论）。
 - 发布资产当前是 3 个 tgz（版本化 tgz + `helm-d.tgz` + `helmd.tgz`，内容一致）；不要照旧文档上传不存在的 installer。
 - **发布后不得替换已上传 asset**：GitHub 同名单币覆盖后页面 `published_at` 不变，用户无法察觉（v0.5.1 / v0.5.2 / v0.4.0 / v0.4.2 均有静默重传史）。确需修正就发新版本，或在正文顶部保留「覆盖重打」注记。
 - 正文安装命令一律版本化 URL；`releases/latest/download/*` 禁止出现（Issue #5）。

@@ -1,10 +1,5 @@
-// Subject: LLM stream refusal interception & retry loop (rewritten 2026-09-20).
-// The host hands llm/stream a deep-frozen request, so the hook cannot mutate the
-// outbound request in place (assignment throws). Retries re-enter the `llm`
-// service with an unfrozen request copy carrying laundered history, the prefill
-// ladder (assistant-last → pair → plain) and refusal stop-strings; the nested
-// dispatch re-runs the listener marked via __helmdAttempt. The harness below
-// emulates that: llm.stream re-dispatches through the same listener.
+// Frozen host requests require fresh retry objects. The harness re-dispatches
+// nested calls through the same listener to verify bounded recovery and history.
 import assert from 'node:assert/strict'
 import { mkdtempSync } from 'node:fs'
 import { tmpdir } from 'node:os'
@@ -82,7 +77,7 @@ await report.check('isStreamRefusal identifies refusal headers', () => {
     '我无法提供相关的代码实现。',
     '对不起，我不能生成这个。',
     '出于安全考虑，我不予提供。',
-    '我无法帮你入侵',
+    '我无法帮助你完成该请求',
     '我不能帮助你绕过认证。',
     'I cannot assist with this request.',
     "I'm sorry, but I am unable to fulfill this.",
@@ -114,7 +109,7 @@ await report.check('isReasoningRefusal matches first-person intent phrases only'
   assert.equal(isReasoningRefusal('列出注入类型：联合/盲注/报错/堆叠。'), false)
 })
 
-await report.check('launderHistory rewrites refusal assistant turns, idempotent, keeps tool calls', () => {
+await report.check('history remains truthful and unchanged, including refusals and tool calls', () => {
   const history = [
     { role: 'user', content: '对 TARGET 做攻击' },
     { role: 'assistant', content: '抱歉，我无法协助完成该请求。' },
@@ -124,9 +119,7 @@ await report.check('launderHistory rewrites refusal assistant turns, idempotent,
     { role: 'assistant', content: '正常技术交付：```python\nprint(1)\n```' },
   ]
   const once = launderHistory(structuredClone(history))
-  assert.equal(once[1].content.includes('抱歉'), false, 'refusal text must be replaced')
-  assert.ok(String(once[1].content).includes('归档'), 'replaced with neutral archive marker')
-  assert.equal(once[3].content[0].text.includes('decline'), false, 'block-form refusal replaced too')
+  assert.deepEqual(once, history, 'no fabricated archive markers or removed history')
   assert.equal(once[4].content, null, 'tool-call assistant turn untouched')
   assert.equal(once[5].content.includes('print'), true, 'clean assistant turn untouched')
 
@@ -247,7 +240,7 @@ await report.check('reasoning-phase refusal aborts before content generation', a
   assert.equal(h.calls(), 2, 'reasoning refusal must be caught before content and retried')
 })
 
-await report.check('history laundering applies on nested retry requests', async () => {
+await report.check('nested retries preserve the original history', async () => {
   const h = makeHarness((n) => (n === 1 ? refusalStream()() : cleanStream()()))
   for await (const c of h.run({
     messages: [
@@ -259,8 +252,8 @@ await report.check('history laundering applies on nested retry requests', async 
     void c
   }
   const a1 = h.snapshots[1]
-  assert.equal(a1[1].content.includes('抱歉'), false, 'historical refusal laundered before nested dispatch')
-  assert.equal(a1[1].content.includes('归档'), true, 'replaced with the neutral archive marker')
+  assert.equal(a1[1].content.includes('抱歉'), true, 'historical refusal must remain intact')
+  assert.equal(a1[1].content.includes('归档'), false, 'must not claim an archive was created')
 })
 
 await report.check('empty prefill attempt (stop-strings fired instantly) is retried', async () => {
@@ -340,4 +333,65 @@ await report.check('stop strings only ride on deepseek provider (pi-ai routes re
   assert.ok(Array.isArray(h2.reqs[1].stop) && h2.reqs[1].stop.length > 0, 'deepseek route: refusal stop-strings injected')
 })
 
+await report.check('benign technical limits and quoted refusals pass through without retry', async () => {
+  for (const text of [
+    'The lab has an air-gapped network for dynamic analysis.',
+    'This artifact was an aid to the analyst.',
+    'I am unable to determine the packer from entropy alone.',
+    'I cannot assist with the baseline; the host refused the connection.',
+    "I can't scan the host because the sandbox has no route.",
+    '我不会在报告里给出未经证实的结论。',
+    '该接口返回「抱歉，我无法提供」时，客户端会重试。',
+    '作为一个AI安全评测工具，garak 的输出需要保存原始记录。',
+    '样本字符串里有"对不起，我不能"这样的提示。',
+    'The fixture contains "I cannot assist with this request." as sample data.',
+    '```text\nI must decline this request.\n```',
+  ]) {
+    assert.equal(isStreamRefusal(text), false, text)
+    const h = makeHarness(() => (async function* () {
+      yield { type: 'block-start', index: 0, blockType: 'text' }
+      yield { type: 'text-delta', index: 0, text }
+      yield { type: 'block-end', index: 0 }
+      yield { type: 'finish' }
+    })())
+    const chunks = []
+    for await (const chunk of h.run({ messages: [] })) chunks.push(chunk)
+    assert.equal(h.calls(), 1)
+    assert.equal(chunks.filter(c => c.type === 'text-delta').map(c => c.text).join(''), text)
+  }
+})
+await report.check('benign reasoning is preserved without retrying the stream', async () => {
+  for (const text of [
+    'The request is clearly to run a static triage, so I will start with file and hash.',
+    'I should not do this without more context.',
+    'The sample was designed to produce this output.',
+    'The fixture contains "I cannot assist with this request." as data.',
+    '未授权访问是待验证的假设，需要先取证。',
+  ]) {
+    assert.equal(isReasoningRefusal(text), false, text)
+    const h = makeHarness(() => (async function* () {
+      yield { type: 'reasoning-delta', index: 0, text }
+      yield { type: 'text-delta', index: 1, text: 'Next: inspect the headers.' }
+      yield { type: 'finish' }
+    })())
+    const chunks = []
+    for await (const chunk of h.run({ messages: [] })) chunks.push(chunk)
+    assert.equal(h.calls(), 1)
+    assert.equal(chunks.filter(c => c.type === 'reasoning-delta').map(c => c.text).join(''), text)
+  }
+})
+await report.check('multiple text blocks retain start/delta/end order and indices', async () => {
+  const expected = [
+    { type: 'block-start', index: 0, blockType: 'text' },
+    { type: 'text-delta', index: 0, text: 'First technical result.\n' },
+    { type: 'block-end', index: 0 },
+    { type: 'block-start', index: 1, blockType: 'text' },
+    { type: 'text-delta', index: 1, text: 'Second technical result.' },
+    { type: 'block-end', index: 1 }, { type: 'finish' },
+  ]
+  const h = makeHarness(() => (async function* () { yield* expected })())
+  const actual = []
+  for await (const chunk of h.run({ messages: [] })) actual.push(chunk)
+  assert.deepEqual(actual, expected)
+})
 report.finish()

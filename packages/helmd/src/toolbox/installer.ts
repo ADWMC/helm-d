@@ -10,7 +10,7 @@
 //   - nothing is executed after install.
 
 import { createHash } from 'node:crypto'
-import { copyFileSync, createReadStream, existsSync, lstatSync, mkdirSync, readFileSync, readdirSync, renameSync, rmSync, statSync, writeFileSync } from 'node:fs'
+import { copyFileSync, createReadStream, existsSync, lstatSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, renameSync, rmSync, statSync, writeFileSync } from 'node:fs'
 import { basename, dirname, join } from 'node:path'
 import { spawnSync } from 'node:child_process'
 import { requestBuffer, requestText } from '../star-gate.js'
@@ -119,27 +119,55 @@ function assertNoEscapingLinks(dir: string): void {
   }
 }
 
-function runExtractor(command: string, args: string[], cwd?: string): void {
-  const result = spawnSync(command, args, { cwd, timeout: 120_000, encoding: 'utf8' })
-  if (result.error !== undefined) throw new Error(`archive extraction failed: ${result.error.message}`)
-  if (result.status !== 0) throw new Error(`archive extraction failed: ${String(result.stderr ?? '').trim() || `${command} exit ${String(result.status)}`}`)
-}
-
-function extract(archivePath: string, destDir: string): void {
-  // Windows ships libarchive's bsdtar (handles zip, tar.*, xz); Git's GNU tar
-  // cannot read zip and parses a bare `C:\...` argument as a remote host.
-  const systemTar = process.platform === 'win32'
-    ? join(process.env.SystemRoot ?? 'C:\\Windows', 'System32', 'tar.exe')
-    : undefined
-  if (systemTar !== undefined && existsSync(systemTar)) {
-    runExtractor(systemTar, ['-xf', basename(archivePath), '-C', destDir], dirname(archivePath))
-    return
+/** Never let an archive extractor write filesystem entries: links can escape
+ * before a post-extraction scan runs. Materialize only validated regular files
+ * from stdout, with exclusive creation and an aggregate expansion budget. */
+export function extract(archivePath: string, destDir: string): void {
+  const zip = process.platform !== 'win32' && /\.zip$/i.test(archivePath)
+  const command = process.platform === 'win32'
+    ? join(process.env.SystemRoot ?? 'C:\\Windows', 'System32', 'tar.exe') : zip ? 'unzip' : 'tar'
+  const started = Date.now()
+  const run = (flags: string, names: string[] = [], maxBuffer = 4 * 1024 * 1024): Buffer => {
+    const timeout = 120_000 - (Date.now() - started)
+    if (timeout <= 0) throw new Error('archive extraction time budget exceeded')
+    const args = zip ? (flags === '-tf' ? ['-Z', '-1', basename(archivePath)]
+      : flags === '-tvf' ? ['-Z', '-l', basename(archivePath)] : ['-p', basename(archivePath), ...names])
+      : [flags, basename(archivePath), '--', ...names]
+    const result = spawnSync(command, args, {
+      cwd: dirname(archivePath), timeout, maxBuffer, windowsHide: true,
+    })
+    if (result.error || result.status !== 0) throw new Error(`archive extraction failed: ${result.error?.message ?? result.stderr?.toString().trim()}`)
+    return result.stdout
   }
-  if (/\.zip$/i.test(archivePath)) {
-    runExtractor('unzip', ['-o', archivePath, '-d', destDir])
-    return
+  const names = run('-tf').toString('utf8').trimEnd().split(/\r?\n/)
+  const listing = run('-tvf').toString('utf8').trimEnd().split(/\r?\n/)
+  const descriptions = zip ? listing.filter(line => /^[?dlcbps-][rwxstSTaA-]{6,}/.test(line)) : listing
+  if (names.length > 10_000 || names.length !== descriptions.length) throw new Error('archive listing is ambiguous or too large')
+  const paths = new Set<string>()
+  const members = names.map((name, i) => {
+    const type = descriptions[i][0]
+    if (type !== '-' && type !== 'd') throw new Error('archive links and special files are not supported')
+    const normalized = name.replace(/\\/g, '/').replace(/^(\.\/)+/, '').replace(/\/$/, '')
+    if (!normalized && type === 'd') return { name, path: destDir, directory: true, executable: false }
+    const parts = normalized.split('/')
+    if (normalized.startsWith('-') || parts.some((part) => !part || part === '.' || part === '..' || /[\x00-\x1f:*?\[\]<>|]/.test(part)
+      || /[. ]$/.test(part) || /^(?:con|prn|aux|nul|com[1-9]|lpt[1-9])(?:\.|$)/i.test(part))) throw new Error(`unsafe archive member: ${name}`)
+    const key = normalized.toLowerCase()
+    if (paths.has(key)) throw new Error(`duplicate archive member: ${name}`)
+    paths.add(key)
+    const path = join(destDir, ...parts)
+    assertWithinRoot(path, destDir)
+    return { name, path, directory: type === 'd', executable: descriptions[i].slice(0, 10).includes('x') }
+  })
+  let remaining = MAX_ASSET_BYTES
+  for (const member of members) {
+    if (member.directory) { mkdirSync(member.path, { recursive: true }); continue }
+    const bytes = run('-xOf', [member.name], remaining + 1)
+    if (bytes.length > remaining) throw new Error('expanded archive exceeds the size cap')
+    remaining -= bytes.length
+    mkdirSync(dirname(member.path), { recursive: true })
+    writeFileSync(member.path, bytes, { flag: 'wx', mode: member.executable ? 0o755 : 0o644 })
   }
-  runExtractor('tar', ['-xf', basename(archivePath), '-C', destDir], dirname(archivePath))
 }
 
 /** Install one catalog release. Returns the installed registry row. */
@@ -149,7 +177,10 @@ export async function installCatalogTool(id: string, assetName?: string): Promis
   if (entry.kind !== 'release') throw new Error(`${entry.name} is a ${entry.kind} tool; use: ${entry.installHint ?? entry.usage}`)
 
   const existing = installedTool(id)
-  if (existing !== undefined) return existing
+  if (existing !== undefined) {
+    if (toolHealth(id).present) return existing
+    throw new Error(`installed tool directory is missing; use update to repair ${id}`)
+  }
 
   const release = await latestRelease(entry)
   const asset = chooseAsset(release.assets, assetName ?? entry.asset, entry.assetPattern)
@@ -157,11 +188,13 @@ export async function installCatalogTool(id: string, assetName?: string): Promis
 
   const root = toolboxRoot()
   mkdirSync(root, { recursive: true })
-  const tempDir = join(root, '.tmp', `${id}-${Date.now()}`)
-  mkdirSync(tempDir, { recursive: true })
+  const tempRoot = join(root, '.tmp')
+  mkdirSync(tempRoot, { recursive: true })
+  if (lstatSync(tempRoot).isSymbolicLink()) throw new Error('temporary install directory must not be a symlink')
+  const tempDir = mkdtempSync(join(tempRoot, `${id}-`))
   const archivePath = join(tempDir, basename(asset.name))
   try {
-    const response = await requestBuffer(asset.url, { method: 'GET', headers: { accept: 'application/octet-stream' } })
+    const response = await requestBuffer(asset.url, { method: 'GET', headers: { accept: 'application/octet-stream' }, maxBytes: MAX_ASSET_BYTES })
     if (response.status !== 200) throw new Error(`asset download failed: HTTP ${response.status}`)
     if (response.buffer.length > MAX_ASSET_BYTES) throw new Error('downloaded asset exceeds the size cap')
     writeFileSync(archivePath, response.buffer)
@@ -239,14 +272,17 @@ export async function installCatalogMirror(id: string, archivePath: string, sha2
   if (!/^[a-f0-9]{64}$/.test(expected)) throw new Error('sha256 must be 64 hex characters')
   const source = join(archivePath)
   if (!existsSync(source)) throw new Error(`mirror archive not found: ${source}`)
+  if (statSync(source).size > MAX_ASSET_BYTES) throw new Error(`mirror archive is larger than ${MAX_ASSET_BYTES} bytes`)
   const bytes = readFileSync(source)
   if (bytes.length > MAX_ASSET_BYTES) throw new Error(`mirror archive is larger than ${MAX_ASSET_BYTES} bytes`)
   const actual = createHash('sha256').update(bytes).digest('hex')
   if (actual !== expected) throw new Error(`sha256 mismatch for mirror: expected ${expected}, got ${actual}`)
   const root = toolboxRoot()
   mkdirSync(root, { recursive: true })
-  const tempDir = join(root, '.tmp', `${id}-mirror-${Date.now()}`)
-  mkdirSync(tempDir, { recursive: true })
+  const tempRoot = join(root, '.tmp')
+  mkdirSync(tempRoot, { recursive: true })
+  if (lstatSync(tempRoot).isSymbolicLink()) throw new Error('temporary install directory must not be a symlink')
+  const tempDir = mkdtempSync(join(tempRoot, `${id}-mirror-`))
   try {
     const local = join(tempDir, basename(archivePath))
     writeFileSync(local, bytes)

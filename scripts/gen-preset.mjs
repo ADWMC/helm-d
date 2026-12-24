@@ -38,7 +38,7 @@
  * fails loud rather than emitting a preset the current loader cannot consume.
  */
 import { createHash } from 'node:crypto'
-import { mkdirSync, readFileSync, realpathSync, writeFileSync } from 'node:fs'
+import { closeSync, openSync, readSync, mkdirSync, readFileSync, realpathSync, writeFileSync } from 'node:fs'
 import { execSync } from 'node:child_process'
 import { dirname, join, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
@@ -116,52 +116,32 @@ const DESKTOP_ASAR_ENTRIES = [
  * separator, so lookups split on both. Returns null for anything unreadable.
  */
 export function readAsarEntry(archive, entry) {
-  // Electron's fs layer exposes an .asar as a virtual directory and makes the
-  // archive file itself unreadable (ENOENT); plain Node has no such layer. Try
-  // the virtual path first, then fall back to the raw header reader.
+  const parts = entry.split(/[/\\]/)
+  if (parts.some(part => !part || part === '.' || part === '..')) return null
+  try { return readFileSync(join(archive, ...parts), 'utf8') } catch {}
+  let fd
   try {
-    return readFileSync(join(archive, ...entry.split(/[/\\]/)), 'utf8')
-  } catch { /* not an Electron virtual path */ }
-  let buf
-  try { buf = readFileSync(archive) } catch { return null }
-  const jsonStart = buf.indexOf('{"files"')
-  if (jsonStart < 0) return null
-  // Brace-match the map: it is one JSON object and may contain braces in strings.
-  let depth = 0, end = -1, inStr = false, esc = false
-  for (let i = jsonStart; i < buf.length; i++) {
-    const c = buf[i]
-    if (inStr) {
-      if (esc) esc = false
-      else if (c === 0x5c) esc = true
-      else if (c === 0x22) inStr = false
-      continue
+    fd = openSync(archive, 'r')
+    const frame = Buffer.alloc(16)
+    if (readSync(fd, frame, 0, 16, 0) !== 16 || frame.readUInt32LE(0) !== 4) return null
+    const headerSize = frame.readUInt32LE(4)
+    const jsonSize = frame.readUInt32LE(12)
+    if (jsonSize > 16 * 1024 * 1024 || headerSize < jsonSize + 8 || headerSize > 16 * 1024 * 1024 + 16) return null
+    const json = Buffer.alloc(jsonSize)
+    if (readSync(fd, json, 0, jsonSize, 16) !== jsonSize) return null
+    let node = JSON.parse(json.toString('utf8'))
+    for (const part of parts) {
+      if (!node?.files || !Object.hasOwn(node.files, part)) return null
+      node = node.files[part]
     }
-    if (c === 0x22) inStr = true
-    else if (c === 0x7b) depth++
-    else if (c === 0x7d && --depth === 0) { end = i + 1; break }
-  }
-  if (end < 0) return null
-  let header
-  try { header = JSON.parse(buf.slice(jsonStart, end).toString('utf8')) } catch { return null }
-  // The map nests as directory → { files: { children } } per level; a file entry
-  // carries size/offset directly.
-  let map = header.files
-  let node = null
-  for (const part of entry.split(/[/\\]/)) {
-    if (map === null || typeof map !== 'object') return null
-    node = map[part]
-    if (node === undefined || node === null || typeof node !== 'object') return null
-    map = node.files
-  }
-  if (node === null || typeof node !== 'object' || typeof node.size !== 'number') return null
-  if (node.unpacked === true) {
-    // asarUnpack entries live as real files beside the archive.
-    try { return readFileSync(join(archive + '.unpacked', ...entry.split(/[/\\]/)), 'utf8') } catch { return null }
-  }
-  const base = (end + 3) & ~3
-  const start = base + Number(node.offset)
-  if (start + node.size > buf.length) return null
-  return buf.slice(start, start + node.size).toString('utf8')
+    if (!Number.isSafeInteger(node.size) || node.size < 0 || node.size > 16 * 1024 * 1024) return null
+    if (node.unpacked === true) return readFileSync(join(archive + '.unpacked', ...parts), 'utf8')
+    const offset = Number(node.offset)
+    if (!Number.isSafeInteger(offset) || offset < 0) return null
+    const bytes = Buffer.alloc(node.size)
+    if (readSync(fd, bytes, 0, bytes.length, 8 + headerSize + offset) !== bytes.length) return null
+    return bytes.toString('utf8')
+  } catch { return null } finally { if (fd !== undefined) closeSync(fd) }
 }
 
 /**
@@ -277,14 +257,13 @@ function locateHostStandard() {
     locatedFromEnv = true
     return p
   }
-  // Desktop installs first: the bundled host inside app.asar is the one that
-  // actually loads the plugin, and an npm-global dsh beside it is unrelated.
+  const fromCli = hostStandardFromCli()
+  if (!process.versions.electron && fromCli !== null) return fromCli
   for (const archive of desktopAsarCandidates()) {
     for (const entry of DESKTOP_ASAR_ENTRIES) {
       if (readAsarEntry(archive, entry) !== null) return `${archive}!${entry}`
     }
   }
-  const fromCli = hostStandardFromCli()
   if (fromCli !== null) return fromCli
   const bases = [...new Set(nodeModulesBases().map((b) => resolve(b)))]
   const probed = []
@@ -498,6 +477,7 @@ function assertShape(hostText, out, personaText, base) {
 }
 
 // ── main ────────────────────────────────────────────────────────────────────
+function main() {
 const hostYml = locateHostStandard()
 const hostText = readHostStandardText(hostYml)
 const hostHash = createHash('sha256').update(hostText, 'utf8').digest('hex')
@@ -567,3 +547,6 @@ for (const p of outPaths) {
 }
 if (!wroteAny) console.log('nothing to write')
 console.log(`source of truth: ${hostYml}`)
+}
+
+if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) main()

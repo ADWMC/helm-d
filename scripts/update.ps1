@@ -15,6 +15,7 @@ param(
     [switch]$AllowDowngrade
 )
 $ErrorActionPreference = "Stop"
+if ($Profile -notmatch '^[A-Za-z0-9_-]+$') { throw 'Profile must contain only letters, digits, underscore or hyphen' }
 
 $Repo = "ADWMC/helm-d"
 $Bundle = "@adwmc/helm-d"
@@ -63,7 +64,10 @@ console.log(changed ? "deps-stripped" : "deps-clean");
     $sec = Join-Path $profDir "node_modules\@dsh-security"
     if (Test-Path $sec) {
         Get-ChildItem $sec -Directory | ForEach-Object {
-            Remove-Item $_.FullName -Recurse -Force
+            $target = [IO.Path]::GetFullPath($_.FullName)
+            $boundary = [IO.Path]::GetFullPath($sec) + [IO.Path]::DirectorySeparatorChar
+            if (-not $target.StartsWith($boundary, [StringComparison]::OrdinalIgnoreCase)) { throw 'legacy path escaped profile' }
+            Remove-Item -LiteralPath $target -Recurse -Force
             Write-Host ("  [removed] " + $_.Name)
         }
     }
@@ -87,9 +91,6 @@ $latest = Normalize $latestTag
 
 Write-Host ("installed : {0}" -f ($(if ($installed) { "$Bundle $installed" } else { "not installed" })))
 Write-Host ("latest    : {0} ({1})" -f $latest, $latestTag)
-
-# always sweep legacy bundles, even on the check/up-to-date paths
-Remove-LegacyBundles
 
 if ($CheckOnly) { exit 0 }
 
@@ -118,13 +119,18 @@ if ($installed -and $latest) {
 }
 
 $name = "helmd.tgz"
-$url = "https://github.com/$Repo/releases/download/$latestTag/$name"
+$asset = @($release.assets | Where-Object { $_.name -eq $name })
+if ($asset.Count -ne 1 -or $asset[0].digest -notmatch '^sha256:[a-fA-F0-9]{64}$') { throw 'release must contain exactly one helmd.tgz with a GitHub sha256 digest' }
+$expected = $asset[0].digest.Substring(7).ToLowerInvariant()
+$url = $asset[0].browser_download_url
+if ($url -ne "https://github.com/$Repo/releases/download/$latestTag/$name") { throw 'unexpected release asset URL' }
 $cacheDir = Join-Path $DSH_HOME ".tgz-cache"
 New-Item -ItemType Directory -Force $cacheDir | Out-Null
 $tgz = Join-Path $cacheDir $name
 
 Write-Host "[1/2] downloading $name ..."
 Invoke-WebRequest -Uri $url -OutFile $tgz -UseBasicParsing
+if ((Get-FileHash -LiteralPath $tgz -Algorithm SHA256).Hash.ToLowerInvariant() -ne $expected) { throw 'release asset sha256 mismatch; installation refused' }
 
 Write-Host "[2/2] installing into profile '$Profile' ..."
 if (Get-Command dsh -ErrorAction SilentlyContinue) {
@@ -138,6 +144,4 @@ if ($LASTEXITCODE -ne 0) { throw "plugin add failed (exit $LASTEXITCODE)" }
 Remove-LegacyBundles
 
 Write-Host "[done] $Bundle -> $latest"
-Write-Host "NOTE: bundle updated. If the release changed the agent preset, run"
-Write-Host "  & `"$DSH_HOME\profiles\$Profile\node_modules\@adwmc\helm-d\scripts\setup-preset.ps1`""
-Write-Host "to regenerate/refresh .agent-presets/helmd, then restart dsh if it is running."
+Write-Host "Restart dsh to load the updated bundle; its preset is checked and repaired at host startup."

@@ -11,7 +11,7 @@
 | pnpm | `11.7.0`（`package.json#packageManager`） |
 | 宿主 | dsh 已安装才能跑全部 `test:checks` |
 
-当前兼容样本覆盖 dsh `0.2.0-rc.1`–`0.2.2-rc.5` 已发布版本，以及 `0.2.3-alpha.1/.2/.3/.4`、`0.3.0-alpha.1/rc.1/rc.2`；这些新版本的宿主依赖、preset 与 UI token 来自已发布 npm 包。`0.2.3-alpha.2` 起宿主要求 Node `^24.22.3 || >=26.13.1`（高于本项目的 Node 编译下限）。v0.7.4 在 Node 26.14.0 / dsh 0.3.0-rc.2 上：`DSH_NODE_MODULES` 指向本地安装的宿主包时检查集 44/44 PASS（`host-prompt-contract` 两项 `Session.create` 断言显式跳过，改用真实 `restrict` 路径）；Node CLI 隔离 `DSH_HOME` 中 sealed 包安装、冷启动，健康接口 HTTP 200 / OK；Electron 桌面运行时（`D:\dsh\DeepSeek Harness.exe`）以旧快照副本验证 `app.asar` 虚拟路径读取与自愈（`HOST_UPGRADED → OK`）；`0.2.3-alpha.3/.4` 与 `0.3.0-alpha.1/rc.1` 未逐一安装/冷启动；真实模型任务未验证。开发依赖仍由 `pnpm-workspace.yaml` 固定在 0.2.1-rc.2。发布包延续 0.2.2-rc.5 的固定 standard fixture 基线，其他宿主安装时依赖指纹校验和自愈重新生成。
+兼容样本与范围以 `scripts/checks/fixtures/dsh-host-manifest.json` 和 `packages/helmd/package.json` 为准：30 个宿主样本、11 份 standard、11 份 UI token 契约，包含 `0.3.0-rc.3/.4/.5` 与精确版本 `0.4.0-alpha.1`；未准入后续 alpha。新版宿主 Node 要求 `^24.22.3 || >=26.13.1`。跨代 preset 自愈写入新快照后需要重启宿主。编译期 cohort 仍固定为 `0.2.1-rc.2`，运行验证必须使用目标宿主。
 
 ```bash
 corepack enable
@@ -23,18 +23,24 @@ pnpm test:checks
 
 > `pnpm test:checks` 依赖 `packages/helmd/dist/*.js`。刚跑过 `repack.ps1` 时先 `pnpm build`。
 
+CI 的 `host-runtime` Windows 矩阵固定为 dsh `0.3.0-rc.4`、`0.3.0-rc.5` 与 `0.4.0-alpha.1`，执行真实隔离宿主安装、shell 与重启验收；该任务不发送模型请求。
+
+CI 在检查集后执行 `node scripts/check-sealed.mjs`：在临时副本生成封印包，对照运行时模块、脚本与参考正文，并校验 12 文件 tarball；不改工作区的 `dist/`。
+
 ## 隔离真机验收
+
+检查集为每个检查创建独立 `DSH_HOME`；`DSH_NODE_MODULES` 指向目标宿主，同时检查其已安装前端 CSS。
 
 在仓库根目录执行；先按「打包」生成 sealed tgz。宿主安装目录独立于操作者 DSH，宿主 Node 要求以被安装版本为准。
 
 ```powershell
-npm install --prefix output/dsh-rc4 @deepseek-ai/dsh@0.3.0-rc.4 --no-audit --no-fund
-node scripts/verify-machine.mjs --host output/dsh-rc4 --artifact dist-tgz/helmd.tgz --output output/machine-validation
+npm install --prefix output/dsh-rc5 @deepseek-ai/dsh@0.3.0-rc.5 --no-audit --no-fund
+node scripts/verify-machine.mjs --host output/dsh-rc5 --artifact dist-tgz/helmd.tgz --output output/machine-validation
 ```
 
 每次在输出目录新建 `run-*`：独立 `DSH_HOME`、工作区、工具目录、pnpm store 与端口；包文件采用复制安装，子进程退出后保留脱敏日志及 `report.json`。`--previous-artifact` 接收上一版 tgz，先安装旧包再安装候选包；`--old-preset` 接收旧 preset 副本，播种后要求 `HOST_UPGRADED → OK`。自愈首启仍保留旧 composition 时标记 `RESTART_REQUIRED`，重启后的 preset 与功能检查必须通过。
 
-诊断插件只加载到测试宿主，检查 preset 启用行、首轮四工具、晋升、封印参考读取、动态提示词、Case 存证及无效 E 编号拒绝。API 检查覆盖 health、tools、catalog、profile、settings、intercept。该入口不发送模型请求，不验证桌面 UI；真实 Electron 探针是独立的 `scripts/machine-electron-probe.mjs`，要求真实 Electron 可执行文件及已安装 peer 依赖的隔离插件包，不能用 Node 模拟替代。
+诊断插件只加载到测试宿主，检查真实 shell 执行、preset 启用行、首轮四工具、晋升、封印参考读取、动态提示词、Case 存证及无效 E 编号拒绝。API 检查覆盖 health、tools、catalog、profile、settings、intercept。该入口不发送模型请求，不验证桌面 UI；真实 Electron 探针是独立的 `scripts/machine-electron-probe.mjs`，要求真实 Electron 可执行文件及已安装 peer 依赖的隔离插件包，不能用 Node 模拟替代。
 
 ## 单一事实源
 
@@ -58,6 +64,7 @@ node scripts/verify-machine.mjs --host output/dsh-rc4 --artifact dist-tgz/helmd.
 
 ## 宿主运行时契约
 
+- Case 的证据与结论写入分别使用 Case 目录下的 `.evidence.lock/`、`.findings.lock/` 目录锁，等待超过 10 秒返回错误。进程异常退出后，确认没有写入进程再清理残留锁目录；不要在写入过程中删除锁。相同 basename 的样本在建案前拒绝，需先给工作副本使用不同文件名。
 - 动态 section 必须通过 `literalSection()` 提供 `name`、有限数值 `order`、`text` 和 `interpolate: false`。关闭或撤回时传空文本；直接省略会使新版宿主继续保留旧指令。用户文本和参考正文不能作为宿主模板求值。
 - 新版宿主的 assembly waterfall 不再携带工具。`0.2.3-alpha.2` 及以前：首轮筛选在 `tools.resolve` 的会话工具选择上生效（Cordis facade 需经 `cordis.original` 归一，按原始服务共享包装；卸载必须移除自己的筛选并在最后一个实例退出时恢复方法）。`0.2.3-alpha.3` 起 `ToolsService.resolve` 已移除：改由 `agent.ctx.tools.restrict({ allow })` 逐 agent 收窄，在 `agent/created` / `agent/status` 安装，在 `session/event` 的 `tool/call` / `assistant/message` 晋升事件或下一次 wake 时解除。旧版保留 assembly 工具路径。
 - 首轮输入从已消费 inbox 消息或旧版 `user/message` 提取，排除 runtime-context 与取消输入；不能以日志末尾事件名判断用户是否发起任务。
@@ -143,11 +150,20 @@ pnpm check:refs  # 只校验是否漂移（test:checks 也会跑）
   - `MAINTENANCE.md` 的“当前计数基准：N 个工具”；
   - `README.md` / `README.en.md` 的工具数与工具表；
   - `scripts/checks/tool-catalog.check.mjs` 的必需工具名。
-- GitHub Release 的正文从 `CHANGELOG.md` 当前版本段复制，格式遵循 `docs/release-notes-template.md`（title 统一 `helm-d vX.Y.Z — 主题`、正文单 H1、资产 3 tgz 照实标 sha256）；About 页“更新日志”优先显示 Release body 的 bullet（`/api/helmd/update` 返回 `releaseNotes`），拉不到时回退到内置摘要。
+- GitHub Release 的正文从 `CHANGELOG.md` 当前版本段复制，格式遵循 `docs/release-notes-template.md`（title 统一 `helm-d vX.Y.Z`、正文不重复版本标题，章节用 H2、资产 3 tgz 照实标 sha256）；About 页“更新日志”优先显示 Release body 的 bullet（`/api/helmd/update` 返回 `releaseNotes`），拉不到时回退到内置摘要。
 - **发布后不得替换已上传 asset**：GitHub 允许同名单币覆盖且页面 `published_at` 不变，用户无法察觉（v0.5.1 / v0.5.2 / v0.4.0 / v0.4.2 均有静默重传史）。确需修正就发新版本，或在正文顶部保留「覆盖重打」注记。
-- 发布顺序：改 CHANGELOG → 改版本 → `pnpm build` / `typecheck` / `test:checks` → `repack.ps1` → `verify-pack --require-sealed` → tag + Release。
+- 发布顺序：改 CHANGELOG 与版本 → `pnpm build` / `typecheck` / `test:checks` → 提交并创建 `v<version>` tag → `repack.ps1` → `verify-pack --require-sealed` → 隔离安装验收 → 推送 tag 与 Release。
 
 ## 打包
+
+本地开发包（仓库根目录，输出到 `dist-tgz/dev/`，不可上传为正式 release）：
+
+```powershell
+pwsh -File scripts/repack.ps1 -Development
+node scripts/verify-pack.mjs --tarball dist-tgz/dev/helmd.tgz --require-sealed
+```
+
+正式包要求当前 checkout 干净，HEAD 等于 `v<version>`。保留历史 tgz，已有的同版本 tgz 拒绝覆盖：
 
 ```powershell
 node scripts/gen-preset.mjs
@@ -161,11 +177,11 @@ tarball 12 文件（封印形态）；`payload.dat` 仅含两个入口的运行�
 
 1. `git status` 干净
 2. `pnpm build` + `typecheck` + `test:checks`
-3. `repack.ps1`
-4. `verify-pack --require-sealed`
+3. 提交版本变更并 `git tag v<version>`，HEAD 必须等于该 tag
+4. `repack.ps1`，再执行 `verify-pack --require-sealed`
 5. 隔离 profile 安装 + 冷启动
-6. `git tag v<version>`；版本合法 SemVer（禁止 `fix` 后缀；prerelease 用 `-alpha.N` 并标 `--prerelease`）
-7. Release 上传 3 tgz；title = `helm-d v<version> — 主题`，正文照 `docs/release-notes-template.md`
+6. 推送提交与 tag；版本合法 SemVer（禁止 `fix` 后缀；prerelease 用 `-alpha.N` 并标 `--prerelease`）
+7. Release 上传 3 tgz；title = `helm-d v<version>`，正文照 `docs/release-notes-template.md`
 8. 发布后核验：`releases/tags/v<version>` 的 `assets[].updated_at` 贴近 `published_at`（未发生覆盖重传），版本化 URL HEAD 200
 
 ## 常见故障

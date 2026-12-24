@@ -93,9 +93,7 @@ try {
       assert.ok(url, 'authenticated local entry not announced')
       assert.ok(existsSync(env.HELMD_MACHINE_PROBE), 'diagnostic plugin timed out')
       const probe = JSON.parse(readFileSync(env.HELMD_MACHINE_PROBE))
-      const needsRestart = phase === 'cold' && args.includes('--old-preset') && probe.status === 'FAIL' && probe.error.includes('tool-office')
-      report.stages.push({ name: `${phase}/real-host-probe`, ...probe, ...(needsRestart ? { status: 'RESTART_REQUIRED', reason: 'stale composition retained until restart; restart probe required' } : {}) })
-      if (!needsRestart) assert.equal(probe.status, 'PASS', probe.error)
+      let needsRestart = false
       const login = await fetch(url, { redirect: 'manual', signal: AbortSignal.timeout(10000) })
       assert.equal(login.status, 303)
       const cookie = login.headers.getSetCookie().map(value => value.split(';')[0]).join('; ')
@@ -110,10 +108,13 @@ try {
           report.health = health
           report.healthByPhase ??= {}
           report.healthByPhase[phase] = health
+          needsRestart = phase === 'cold' && probe.status === 'FAIL' && /^healed .*HOST_UPGRADED.*OK/.test(health.autoHeal)
           if (phase === 'cold' && args.includes('--old-preset')) assert.match(health.autoHeal, /HOST_UPGRADED.*OK/)
         }
         report.stages.push({ name: `${phase}/api/${endpoint}`, status: 'PASS' })
       }
+      report.stages.push({ name: `${phase}/real-host-probe`, ...probe, ...(needsRestart ? { status: 'RESTART_REQUIRED', reason: 'health confirms regenerated preset; restart probe required' } : {}) })
+      if (!needsRestart) assert.equal(probe.status, 'PASS', probe.error)
       if (!needsRestart) assert.ok(!logs.includes('never started'), 'startup contains inactive plugin')
     } finally { writeFileSync(join(run, `${phase}-host.log`), redact(logs)); await stop(server); server = undefined }
   }

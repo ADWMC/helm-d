@@ -2,6 +2,7 @@
 // a failing endpoint used to be retried on every 5s panel poll. The backoff is
 // the pure policy that prevents that, so it is checked without any network.
 import assert from 'node:assert/strict'
+import { spawnSync } from 'node:child_process'
 import { existsSync } from 'node:fs'
 import { join } from 'node:path'
 import { pathToFileURL } from 'node:url'
@@ -26,4 +27,8 @@ await report.check('backoff caps at five minutes', () => {
   assert.equal(backoffMs(0), 30_000)
 })
 
+await report.check('background device flow lifecycle preserves singleton and cancellation semantics', () => {
+  const result = spawnSync(process.execPath, [join(import.meta.dirname, 'gate-lifecycle.mjs')], { encoding: 'utf8', timeout: 10000 })
+  assert.equal(result.status, 0, result.stderr || result.stdout)
+})
 report.finish()

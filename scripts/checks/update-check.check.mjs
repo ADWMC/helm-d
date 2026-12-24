@@ -7,6 +7,8 @@ import { join } from 'node:path'
 import { pathToFileURL } from 'node:url'
 import { distDir } from './artifacts.mjs'
 import { createReporter, skip } from './reporter.mjs'
+import { checkUpdaterReadOnly } from './updater-readonly.mjs'
+import { checkUpdaterIntegrity } from './updater-integrity.mjs'
 
 const entry = join(distDir, 'update-check.js')
 if (!existsSync(entry)) skip('update-check', 'need packages/helmd/dist (run pnpm build)')
@@ -35,4 +37,6 @@ await report.check('parseReleaseNotes tolerates a non-string body', () => {
   assert.deepEqual(parseReleaseNotes(''), [])
 })
 
+await checkUpdaterReadOnly(report)
+await checkUpdaterIntegrity(report)
 report.finish()

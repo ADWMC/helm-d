@@ -37,10 +37,11 @@ helm-d 是**运行在用户权限下的宿主插件**，不是 sandbox：
 ## 5. 供应链
 
 - 从 GitHub Releases 下载时，优先核对发布资产的 SHA-256；当前发布资产是 3 个 tgz（版本化 tgz + `helm-d.tgz` + `helmd.tgz`）。
-- 需要可审计时，从源码构建：`pnpm install && pnpm build && .\scripts\repack.ps1`，并对比 `payload.dat` / `references.dat` 的哈希。
+- 源码与封印内容核对：仓库根目录执行 `pnpm build` 后运行 `node scripts/check-sealed.mjs`。封印使用随机 IV，不能用密文字节相等判断内容一致；本地安装包用 `pwsh -File scripts/repack.ps1 -Development`。
 - 发布者应保留构建环境、版本与命令记录；建议后续给 release 增加 `SHA256SUMS` 与 npm provenance。
 - 安装第三方工具（`toolbox` / `tool_recommend` / `references/` 指向的仓库）前自行审查；helm-d 不保证第三方工具的安全性。
-- `toolbox` 只接受 catalog 内**已核实 GitHub 仓库**的 release 资产，且资产必须带 GitHub 发布的 sha256 digest，缺失即拒绝安装；解压拒绝 symlink，按 `<id>/<tag>/` 隔离，失败回滚。
+- `toolbox` 只接受 catalog 内**已核实 GitHub 仓库**的 release 资产，且资产必须带 GitHub 发布的 sha256 digest，缺失即拒绝安装；下载和展开各限制 512 MiB，归档先检查路径、重复成员与类型，再从标准输出创建普通文件，不允许链接或特殊文件，按 `<id>/<tag>/` 隔离。Unix ZIP 使用 `unzip`，其余归档使用系统 `tar`。
+- `scripts/update.ps1` / `scripts/update.sh` 安装前必须与 GitHub 发布资产的 SHA-256 digest 匹配；摘要缺失或不符时停止，不清理旧依赖。
 - 模型侧通过 `toolbox` 工具安装默认被 `toolbox.modelInstall=false` 挡住，仅 UI / 操作者安装；开启该开关等于允许模型在你的机器上落第三方可执行文件。
 - 外部专业工具由宿主 shell 执行，插件不约束其重定向或请求范围；请在工具自身配置里限定扫描范围，原始输出用 `save_evidence` 入链。
 

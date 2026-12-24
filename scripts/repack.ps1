@@ -1,8 +1,18 @@
+param([switch]$Development)
 $ErrorActionPreference = "Stop"
 $repo = Split-Path -Parent $PSScriptRoot
-$out = Join-Path $repo "dist-tgz"
-if (Test-Path $out) { Remove-Item -LiteralPath $out -Recurse -Force }
+$version = (Get-Content -LiteralPath (Join-Path $repo 'packages/helmd/package.json') -Raw | ConvertFrom-Json).version
+if (-not $Development) {
+    $head = & git -C $repo rev-parse HEAD
+    $tag = & git -C $repo rev-parse "v$version^{commit}" 2>$null
+    if ($LASTEXITCODE -ne 0 -or $head -ne $tag -or (& git -C $repo status --porcelain --untracked-files=no)) {
+        throw 'Release packaging requires a clean checkout at v<version>. Use -Development for isolated local artifacts.'
+    }
+}
+$out = Join-Path $repo $(if ($Development) { 'dist-tgz/dev' } else { 'dist-tgz' })
 New-Item -ItemType Directory -Force $out | Out-Null
+$expectedName = "adwmc-helm-d-$version.tgz"
+if (-not $Development -and (Test-Path -LiteralPath (Join-Path $out $expectedName))) { throw "versioned archive already exists: $expectedName" }
 
 # Preset anti-drift derivation (dsh >= 0.1.7): the preset is ONE composition
 # row, so the package ships its own patch file — packages/helmd/
@@ -45,6 +55,7 @@ foreach ($p in $pkgs) {
     Push-Location $dir
     try {
         $line = cmd /c "npm pack --pack-destination `"$out`" 2>&1"
+        if ($LASTEXITCODE -ne 0) { throw "npm pack failed (exit $LASTEXITCODE)" }
         Write-Output ("{0} -> {1}" -f $p, ($line | Select-Object -Last 1))
     }
     finally {
@@ -54,7 +65,9 @@ foreach ($p in $pkgs) {
 
 # Stable-name aliases for the latest release assets. Both names are documented
 # install URLs (`helm-d.tgz` in README, `helmd.tgz` in README.en and update.ps1).
-$versioned = Get-ChildItem -LiteralPath $out -Filter "adwmc-helm-d-*.tgz" | Select-Object -First 1
+$versioned = Get-Item -LiteralPath (Join-Path $out $expectedName)
+node (Join-Path $repo 'scripts/verify-pack.mjs') --tarball $versioned.FullName --require-sealed
+if ($LASTEXITCODE -ne 0) { throw 'sealed package verification failed' }
 if ($versioned) {
     Copy-Item -LiteralPath $versioned.FullName (Join-Path $out "helm-d.tgz") -Force
     Copy-Item -LiteralPath $versioned.FullName (Join-Path $out "helmd.tgz") -Force
