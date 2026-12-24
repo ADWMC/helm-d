@@ -8,7 +8,7 @@ import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { repoRoot } from './artifacts.mjs'
 import { createReporter } from './reporter.mjs'
-import { checkClientPolling } from './client-polling.mjs'
+import { clientHarness, checkClientPolling } from './client-polling.mjs'
 import { checkClientInteractions } from './client-interactions.mjs'
 
 const source = readFileSync(join(repoRoot, 'packages', 'helmd', 'client.js'), 'utf8')
@@ -28,6 +28,25 @@ await report.check('the capsule declares every React hook before its early retur
   for (const hook of hooks) {
     assert.ok(hook.index < firstReturn, `${hook[0]} at offset ${hook.index} must precede the first conditional return at offset ${firstReturn}`)
   }
+})
+
+await report.check('every brand mark gets its own SVG mask id, including repeated renders', () => {
+  const app = clientHarness(source, 'HelmdMark')
+  const maskId = node => {
+    if (!node || typeof node !== 'object') return undefined
+    if (node.type === 'mask') return node.props?.id
+    for (const child of (node.children ?? []).flat(Infinity)) {
+      const found = maskId(child)
+      if (found) return found
+    }
+    return undefined
+  }
+  const first = maskId(app.render({ height: 16 }))
+  const second = maskId(app.render({ height: 16 }))
+  assert.match(first ?? '', /^helmd-mark-crack-\d+$/)
+  assert.match(second ?? '', /^helmd-mark-crack-\d+$/)
+  assert.notEqual(first, second)
+  app.unmount()
 })
 
 await checkClientPolling(report, source)
