@@ -28,6 +28,7 @@
 - ASAR 定位仅读取头部与指定条目；更新脚本校验发布资产摘要，兼容 Git Bash 和含单引号的安装路径；Star 设备流支持后台重试与取消。
 - 正式打包要求版本 tag 与干净源码一致，不清空历史 tgz；开发包单独输出，CI 校验封印内容与源码一致性。
 - 首轮工具目录过滤覆盖 agent 本地注册工具：新版宿主的 `restrict()` 仅限制继承工具，额外在最终 `getAll(agent)` 目录应用四工具锚定；晋升与卸载后恢复，不改变其它 agent 或工具执行路径。
+- 移除 `references/native/heap-exploitation.md` 中指向被隔离占位包的 `pip install heapinspect`（#19），改为说明从 `https://github.com/matrix1001/heapinspect` 源码运行且勿从 PyPI 安装该包名。
 
 ### 开发
 
