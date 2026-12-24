@@ -33,6 +33,17 @@
 
 - 新增 `scripts/verify-machine.mjs` 隔离验收入口：候选 tgz 安装、冷启动与重启、真实 preset/工具/Case 检查、健康 API、旧快照自愈与 JSON 报告；使用独立 `DSH_HOME`、pnpm store 和复制安装。`scripts/machine-electron-probe.mjs` 提供真实 Electron 下的 asar/自愈/生成器探针。均不发送模型请求。
 
+### 验证
+
+- `pnpm build` / `pnpm typecheck` 通过；`pnpm test:checks` 44/44 PASS（Node `v26.14.0`，隔离 `DSH_HOME`）。
+- `node scripts/gen-preset.mjs --check` 与 `node scripts/check-sealed.mjs` PASS。
+- `.\scripts\repack.ps1` 产出 3 个一致 tgz（`4712739` 字节，sha256 `c547215db55792c467e585c15725779cabe09e731f1ae7e2ae5171ed0860a982`）；`verify-pack --require-sealed` PASS（12 文件、103 个封印 payload 文件、391 个封印参考文件、无明文 persona/references/scripts）。
+- `node scripts/verify-machine.mjs` 隔离真机验收（同一正式包，不发模型请求）：
+  - dsh `0.3.0-rc.4`：PASS（冷启动与重启 `health OK`，指纹 `c218f397bd59`，25 rows，7/7 探针断言）。
+  - dsh `0.3.0-rc.5`：PASS（冷启动与重启 `health OK`，指纹 `c218f397bd59`，25 rows，7/7 探针断言）。
+  - dsh `0.4.0-alpha.1`：PASS（冷启动 `HOST_UPGRADED → OK` / `RESTART_REQUIRED`，重启后 `health OK`，指纹 `9319099c4137`，28 rows，7/7 探针断言）。
+- 未验证：真实模型端到端任务；最新完整桌面 UI；Linux / macOS 新宿主运行；`v0.7.5` 包未单独重跑 Electron 探针（此前开发包已验证通过）。
+
 ## [0.7.4] — 2026-12-16（Electron 桌面运行时自愈修复）
 
 ### 修复
