@@ -51,6 +51,8 @@ function CloseIcon(props) {
 	);
 }
 
+let helmdMarkSeq = 0;
+
 function HelmdMark(props) {
 	const height = (props && props.height) || 16;
 	const width = Math.round(height * 206 / 168);

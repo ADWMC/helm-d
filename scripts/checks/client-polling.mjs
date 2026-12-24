@@ -14,6 +14,7 @@ export function clientHarness(source, component = 'Panel', services = {}) {
       return [state[index], value => { state[index] = typeof value === 'function' ? value(state[index]) : value }]
     },
     useRef(initial) { const index = cursor++; return refs[index] ??= { current: initial } },
+    useMemo(factory) { cursor++; return factory() },
     useEffect(fn, deps) {
       const index = cursor++, old = effects[index]
       if (!old || deps.some((value, n) => !Object.is(value, old.deps[n]))) jobs.push(() => {
@@ -31,7 +32,7 @@ export function clientHarness(source, component = 'Panel', services = {}) {
     fetch(url, options) { return new Promise((resolve, reject) => pending.push({ url, options, signal: options?.signal, resolve, reject })) },
   }
   context.window = { __ModuleLoader__: { load(spec) { if (spec.id === '@adwmc/helm-d') context.plugin = spec.factory(() => React) } } }
-  vm.runInNewContext(source.replace('exports.apply = function apply(ctx) {', 'exports.apply = function apply(ctx) { Object.assign(globalThis, { Panel: HelmdWorkbenchPanel, CaseTab, ToolsTab, SettingsTab, SettingsNumber, HelmdGatePanel, HelmdPresetCapsuleButton, safeExternalUrl });'), context)
+  vm.runInNewContext(source.replace('exports.apply = function apply(ctx) {', 'exports.apply = function apply(ctx) { Object.assign(globalThis, { Panel: HelmdWorkbenchPanel, CaseTab, ToolsTab, SettingsTab, SettingsNumber, HelmdGatePanel, HelmdPresetCapsuleButton, HelmdMark, safeExternalUrl });'), context)
   context.plugin.apply({ slots: { inject() {} }, ...services })
   return {
     pending, timers, timeouts, state, context,
