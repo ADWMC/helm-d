@@ -37,12 +37,12 @@
 ### 验证
 
 - `pnpm build` / `pnpm typecheck` 通过；`pnpm test:checks` 44/44 PASS（Node `v26.14.0`，隔离 `DSH_HOME`）。
-- `node scripts/gen-preset.mjs --check` 与 `node scripts/check-sealed.mjs` PASS。
-- `.\scripts\repack.ps1` 产出 3 个一致 tgz（`4712739` 字节，sha256 `c547215db55792c467e585c15725779cabe09e731f1ae7e2ae5171ed0860a982`）；`verify-pack --require-sealed` PASS（12 文件、103 个封印 payload 文件、391 个封印参考文件、无明文 persona/references/scripts）。
-- `node scripts/verify-machine.mjs` 隔离真机验收（同一正式包，不发模型请求）：
-  - dsh `0.3.0-rc.4`：PASS（冷启动与重启 `health OK`，指纹 `c218f397bd59`，25 rows，7/7 探针断言）。
-  - dsh `0.3.0-rc.5`：PASS（冷启动与重启 `health OK`，指纹 `c218f397bd59`，25 rows，7/7 探针断言）。
-  - dsh `0.4.0-alpha.1`：PASS（冷启动 `HOST_UPGRADED → OK` / `RESTART_REQUIRED`，重启后 `health OK`，指纹 `9319099c4137`，28 rows，7/7 探针断言）。
+- `node scripts/gen-preset.mjs --check`、`references-index` 与 `node scripts/check-sealed.mjs` PASS。
+- 覆盖重打注记（2026-12-24，修复 #19）：原包 `4712739` 字节（sha256 `c547215db55792c467e585c15725779cabe09e731f1ae7e2ae5171ed0860a982`）已由新包替代；当前 `.\scripts\repack.ps1` 产出 3 个一致 tgz（`4713083` 字节，sha256 `48580b005a89022811c7b34a452d22a2bc30f97a61d13a11c1f67713c7f401e9`）；`verify-pack --require-sealed` PASS（12 文件、103 个封印 payload 文件、391 个封印参考文件、无明文 persona/references/scripts）。
+- 解封核验新包内 `references.dat`：`native/heap-exploitation.md` 已不含 `pip install heapinspect`，已指向 `https://github.com/matrix1001/heapinspect`。
+- `node scripts/verify-machine.mjs` 隔离真机验收（不发模型请求）：
+  - dsh `0.3.0-rc.5`（重打新包）：PASS（冷启动与重启 `health OK`，指纹 `c218f397bd59`，25 rows，7/7 探针断言）。
+  - dsh `0.3.0-rc.4` / `0.4.0-alpha.1`（此前首打同源码包，仅参考文档改动未重跑）：PASS（`0.3.0-rc.4` 指纹 `c218f397bd59` / 25 rows；`0.4.0-alpha.1` 冷启动 `HOST_UPGRADED → OK` / `RESTART_REQUIRED`，重启后 `health OK` / `9319099c4137` / 28 rows）。
 - 未验证：真实模型端到端任务；最新完整桌面 UI；Linux / macOS 新宿主运行；`v0.7.5` 包未单独重跑 Electron 探针（此前开发包已验证通过）。
 
 ## [0.7.4] — 2026-12-16（Electron 桌面运行时自愈修复）
