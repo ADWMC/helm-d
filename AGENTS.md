@@ -133,7 +133,7 @@
 ### 12.1 开工与门禁
 
 - **开工前**：读 `CONTRIBUTING.md` 与 `docs/development.md`；开发环境用 Node >=22.19、pnpm 11.7.0。
-- **完成门禁**：`pnpm build` → `pnpm typecheck` → `pnpm test:checks`（当前 44 项）。没有安装 dsh 宿主时，host 相关检查会 SKIP；报告时写「SKIP / 未验证」，不要写成 PASS。
+- **完成门禁**：`pnpm build` → `pnpm typecheck` → `pnpm test:checks`（当前 45 项）。没有安装 dsh 宿主时，host 相关检查会 SKIP；报告时写「SKIP / 未验证」，不要写成 PASS。
 - **禁止手改生成物**：`packages/helmd/preset.generated.patch.yml`、`dist/`、`.real/`、`payload.dat`、`references.dat`、`profiles.dat`，以及 `references/index.md` 与 8 个领域索引。改源，然后重新生成（`pnpm gen:refs` / `node packages/helmd/scripts/build-profiles.mjs` / `node packages/helmd/scripts/build-sealed.mjs`），再用对应的 `--check` 校验。
 - **单一事实源**：运行时 persona 在 `packages/helmd/presets/profiles/ds4.1f.md`（`stealth` / `redteam-max` 以 `--- extends: ds4.1f ---` 叠加）→ `build-profiles.mjs` → `profiles.dat`；`persona.txt` 只做 preset sanity；preset 平台行由 `gen-preset.mjs` 从宿主 standard 派生；参考正文 `references/` → `build-sealed.mjs` → `references.dat`；索引由 `scripts/gen-references-index.mjs` 生成。同一事实只留一个编辑点，别处只引用不复制。
 

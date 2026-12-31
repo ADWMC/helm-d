@@ -68,7 +68,7 @@ node scripts/verify-machine.mjs --host output/dsh-rc5 --artifact dist-tgz/helmd.
 - 动态 section 必须通过 `literalSection()` 提供 `name`、有限数值 `order`、`text` 和 `interpolate: false`。关闭或撤回时传空文本；直接省略会使新版宿主继续保留旧指令。用户文本和参考正文不能作为宿主模板求值。
 - 新版宿主的 assembly waterfall 不再携带工具。`0.2.3-alpha.2` 及以前：首轮筛选在 `tools.resolve` 的会话工具选择上生效（Cordis facade 需经 `cordis.original` 归一，按原始服务共享包装；卸载必须移除自己的筛选并在最后一个实例退出时恢复方法）。`0.2.3-alpha.3` 起 `ToolsService.resolve` 已移除：改由 `agent.ctx.tools.restrict({ allow })` 逐 agent 收窄，在 `agent/created` / `agent/status` 安装，在 `session/event` 的 `tool/call` / `assistant/message` 晋升事件或下一次 wake 时解除。旧版保留 assembly 工具路径。
 - 首轮输入从已消费 inbox 消息或旧版 `user/message` 提取，排除 runtime-context 与取消输入；不能以日志末尾事件名判断用户是否发起任务。
-- `node scripts/checks/host-prompt-contract.check.mjs` 在已安装新版宿主上验证真实组装、字面插值、接纳更新、会话追加与工具选择；无宿主或不具备新版 API 时明确 SKIP。检查集共 44 项，不能把 SKIP 当作宿主验证通过。
+- `node scripts/checks/host-prompt-contract.check.mjs` 在已安装新版宿主上验证真实组装、字面插值、接纳更新、会话追加与工具选择；无宿主或不具备新版 API 时明确 SKIP。检查集共 45 项，不能把 SKIP 当作宿主验证通过。
 - 工作台 `/api/helmd/tools` 读活跃工具清单：旧宿主用 `ctx.tools.schemas()`，`0.2.3-alpha.3` 起改为 `ctx.tools.getAll()`。
 - 桌面版 Electron 把 `resources/app.asar` 暴露成虚拟目录，直接读取归档字节在 Electron 内会 ENOENT（Node 可读）；`readAsarEntry()` 先读 `join(archive, entry)` 虚拟路径，失败再回退原始字节解析（`health.ts` / `gen-preset.mjs` 同步）。
 - helm-d 的 preset 在 profile `node_modules` 内，不能沿用宿主 standard 以 `dsh-web-app` 为 `baseUrl` 的 `createRequire(baseUrl)`；`gen-preset.mjs` 生成时改写为 `createRequire(realpath(process.argv[1]) 或 process.argv[1])`（桌面宿主入口 / CLI `bin.js` 均可解析 `@deepseek-ai/dsh-agent-preset`；pnpm `.bin` 符号链接需先 realpath）。

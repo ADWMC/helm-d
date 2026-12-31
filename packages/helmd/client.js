@@ -15,6 +15,7 @@ Object.defineProperty(exports, Symbol.toStringTag, { value: "Module" });
  */
 const React = require("react");
 const h = React.createElement;
+let helmdMarkSeq = 0;
 
 function safeExternalUrl(value, fallback) {
   try { var url = new URL(value); return /^https?:$/.test(url.protocol) ? url.href : fallback; } catch (e) { return fallback; }
