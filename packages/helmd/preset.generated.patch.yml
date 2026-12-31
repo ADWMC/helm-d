@@ -1,4 +1,4 @@
-# gen-preset: host=c218f397bd59dc25064388c06e0940d21d6bf303bb8e2575c23eda283fbb6a2a
+# gen-preset: host=9319099c4137596bee93ce923f8b87ccb5144d99ebdd8c72748cd8b70c834358
 
 - insert:
     - id: preset-helmd
@@ -14,6 +14,8 @@
               prefix: ""
               complete: false
               includeRuntimeContext: false
+          - id: progress-updates
+            name: '@deepseek-ai/dsh-progress-updates'
           - id: agent-instructions
             name: '@deepseek-ai/dsh-agent-instructions'
             config:
@@ -85,34 +87,22 @@
                   thresholdChars: 8192
                   headChars: 4096
                   tailChars: 1024
-          - id: delegation
-            name: cordis:group
-            group: true
-            isolate:
-              workflowEngine: true
+          - id: tool-subagent-control
+            name: '@deepseek-ai/dsh-tool-subagent-control'
             config:
-              - id: tool-subagent-control
-                name: '@deepseek-ai/dsh-tool-subagent-control'
-                config:
-                  interrupt: false
-              - id: tool-subagent
-                name: '@deepseek-ai/dsh-tool-subagent'
-                config:
-                  provider: spawn
-                  toolName: subagent
-                  modelSelection: true
-                  modelDiscovery: true
-              - id: tool-subagent-fork
-                name: '@deepseek-ai/dsh-tool-subagent'
-                config:
-                  provider: fork
-                  toolName: subagent_fork
-              - id: workflow-ptc
-                name: '@deepseek-ai/dsh-workflow-ptc'
-                config:
-                  provider: spawn
-              - id: tool-workflow
-                name: '@deepseek-ai/dsh-tool-workflow'
+              interrupt: false
+          - id: tool-subagent
+            name: '@deepseek-ai/dsh-tool-subagent'
+            config:
+              provider: spawn
+              toolName: subagent
+              modelSelection: true
+              modelDiscovery: true
+          - id: tool-subagent-fork
+            name: '@deepseek-ai/dsh-tool-subagent'
+            config:
+              provider: fork
+              toolName: subagent_fork
           - id: tool-ask-user
             name: '@deepseek-ai/dsh-tool-ask-user'
           - id: tool-todo

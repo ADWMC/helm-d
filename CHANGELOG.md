@@ -11,6 +11,10 @@
 
 ## [Unreleased]
 
+### 修复
+
+- 适配 DSH `0.4.0-rc.2`：`dsh-settings` / `dsh-tools` peer 范围准入精确版本 `0.4.0-rc.2`，同步宿主 preset / UI token 样本、检查与 CI 矩阵；宿主 standard 定位与 `gen-preset` 支持 DSH NEXT（dsh 0.4）桌面 `app.asar` 根级 `node_modules/…` 布局。
+
 ## [0.7.5] — 2026-12-24
 
 ### 修复

@@ -190,6 +190,6 @@
 ### 12.5 打包、发布与数据
 
 - **打包 / 发布**：发布前跑 `node scripts/gen-preset.mjs`、`.\scripts\repack.ps1` 与 `node scripts/verify-pack.mjs --require-sealed`（封印 tarball 12 文件）；版本必须是合法 SemVer，tag 等于 `v<version>`；当前 release 资产是 3 个 tgz，不包含 installer；发布后不得替换已上传 asset。
-- **宿主兼容口径**：样本范围以 `scripts/checks/fixtures/dsh-host-manifest.json` 为准（30 个宿主、11 份 standard、11 份 UI token 契约），包括 `0.3.0-rc.3/.4/.5` 和精确版本 `0.4.0-alpha.1`。Windows / Node 26.14.0 上 rc.4、rc.5 与 alpha.1 已验证隔离安装、真实 shell、核心工具、HTTP 接口与重启；跨代 preset 自愈后须重启。真实模型任务、最新完整桌面 UI、Linux / macOS 新宿主运行未验证。
+- **宿主兼容口径**：样本范围以 `scripts/checks/fixtures/dsh-host-manifest.json` 为准（31 个宿主、11 份 standard、12 份 UI token 契约），包括 `0.3.0-rc.3/.4/.5` 和精确版本 `0.4.0-alpha.1`、`0.4.0-rc.2`。Windows / Node 26.14.0 上 rc.4、rc.5 与 alpha.1 已验证隔离安装、真实 shell、核心工具、HTTP 接口与重启；rc.2 已通过隔离宿主检查集与 DSH NEXT 桌面 asar 定位 / 自愈探针（Node 26.12.1），完整隔离安装与重启未验证；跨代 preset 自愈后须重启。真实模型任务、最新完整桌面 UI、Linux / macOS 新宿主运行未验证。
 - **数据与凭据**：不提交 `cookie.txt`、`helmd-cases/`、`_refs/`、`dist-tgz/`、`tmp/`、`output/`、`pentest-kit/`、`.playwright-cli/`、`.helm-pi/`、`probe/`、`package/`、`.real/`、`clear/`、`idor-lab/`、`model-catalog.json`、`provider-probe.json`、`solo.md`；日志与证据中的凭据先脱敏。
 - **报告格式**：继续使用 §9 的四类前缀；结论附命令或文件证据，拿不出证据的归入「已修复未验证」。

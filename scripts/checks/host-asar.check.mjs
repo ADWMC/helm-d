@@ -11,7 +11,9 @@
 //      locate + HOST_UPGRADED repair against the archived standard, and the
 //      repair follows the archived host's Agent Teams package names;
 //   5. a packaged host anchors its own archive through process.execPath, so a
-//      custom install root needs no locator override.
+//      custom install root needs no locator override;
+//   6. the DSH NEXT (dsh 0.4) layout keeps the bundled host tree at the archive
+//      root node_modules/… and is located by both health and gen-preset.
 import assert from 'node:assert/strict'
 import { execFileSync } from 'node:child_process'
 import { createHash } from 'node:crypto'
@@ -43,6 +45,8 @@ const oldest = manifest.hosts[0]
 // have their own published-standard fixtures in the manifest.
 const newest = manifest.hosts.find((host) => host.version === '0.2.2-rc.5')
 assert.ok(newest, 'the captured desktop version must remain in the manifest')
+const rc2 = manifest.hosts.find((host) => host.version === '0.4.0-rc.2')
+assert.ok(rc2, 'the 0.4.0-rc.2 host must remain in the manifest')
 
 await report.check('the committed desktop archive yields the newest host standard', () => {
   const text = readAsarEntry(archive, ENTRY)
@@ -180,6 +184,50 @@ try {
     })
     const generated = readFileSync(join(out, 'preset.generated.patch.yml'), 'utf8')
     assert.match(generated, new RegExp(`^# gen-preset: host=${newest.standard.sha256}`))
+  })
+
+  // DSH NEXT (dsh 0.4) moves the bundled host tree from the archive's dsh/
+  // subdirectory to the archive root node_modules/. Both the health locator
+  // and gen-preset must resolve that layout without env overrides.
+  await report.check('a root-level node_modules archive (DSH NEXT layout) is located by health and gen-preset', () => {
+    const rootEntry = 'node_modules/@deepseek-ai/dsh-web-app/presets/standard.patch.yml'
+    const fake = join(home, 'dsh-next-app.asar')
+    const target = join(fake, ...rootEntry.split('/'))
+    mkdirSync(dirname(target), { recursive: true })
+    copyFileSync(join(fixtures, rc2.standard.fixture), target)
+    assert.equal(readAsarEntry(fake, rootEntry), readFileSync(target, 'utf8'))
+
+    const out = join(home, 'root-gen')
+    execFileSync(process.execPath, [join(here, '..', 'gen-preset.mjs'), '--out', out], {
+      encoding: 'utf8',
+      env: { ...process.env, DSH_DESKTOP_APP_ASAR: fake, DSH_HOST_STANDARD_YML: '', HELMD_PRESET_PATCH: '' },
+    })
+    const generated = readFileSync(join(out, 'preset.generated.patch.yml'), 'utf8')
+    assert.match(generated, new RegExp(`^# gen-preset: host=${rc2.standard.sha256}`))
+
+    const presetProbe = join(home, 'root-preset.patch.yml')
+    writeFileSync(presetProbe, generated, 'utf8')
+    process.env.DSH_DESKTOP_APP_ASAR = fake
+    delete process.env.DSH_HOST_STANDARD_YML
+    process.env.HELMD_PRESET_PATCH = presetProbe
+    process.env.HELMD_AUTO_HEAL = '0'
+    const verdict = evaluateHealth()
+    assert.equal(verdict.hostPath, `${fake}!${rootEntry}`, 'the root-level standard must be located')
+    assert.equal(verdict.hostFingerprint, rc2.standard.sha256.slice(0, 12))
+    assert.equal(verdict.status, 'OK', `root-level archive host must match, got ${verdict.status}`)
+
+    // A stale artifact repaired against the root-level archive must be rewritten
+    // to the rc.2 standard, not left on the old snapshot.
+    const oldOut = join(home, 'root-old')
+    execFileSync(process.execPath, [join(here, '..', 'gen-preset.mjs'), '--out', oldOut], {
+      encoding: 'utf8',
+      env: { ...process.env, DSH_DESKTOP_APP_ASAR: '', DSH_HOST_STANDARD_YML: join(fixtures, oldest.standard.fixture), HELMD_PRESET_PATCH: '' },
+    })
+    writeFileSync(presetProbe, readFileSync(join(oldOut, 'preset.generated.patch.yml'), 'utf8'), 'utf8')
+    delete process.env.HELMD_AUTO_HEAL
+    const healed = evaluateHealth()
+    assert.match(healed.autoHeal, /^healed \(HOST_UPGRADED → OK\)/, `unexpected verdict: ${healed.autoHeal}`)
+    assert.match(readFileSync(presetProbe, 'utf8'), new RegExp(`^# gen-preset: host=${rc2.standard.sha256}`), 'the repair must anchor the root-level archive host')
   })
 
   // CLI-launched hosts (npm-flat and pnpm's virtual store) name the running

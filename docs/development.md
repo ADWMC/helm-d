@@ -11,7 +11,7 @@
 | pnpm | `11.7.0`（`package.json#packageManager`） |
 | 宿主 | dsh 已安装才能跑全部 `test:checks` |
 
-兼容样本与范围以 `scripts/checks/fixtures/dsh-host-manifest.json` 和 `packages/helmd/package.json` 为准：30 个宿主样本、11 份 standard、11 份 UI token 契约，包含 `0.3.0-rc.3/.4/.5` 与精确版本 `0.4.0-alpha.1`；未准入后续 alpha。新版宿主 Node 要求 `^24.22.3 || >=26.13.1`。跨代 preset 自愈写入新快照后需要重启宿主。编译期 cohort 仍固定为 `0.2.1-rc.2`，运行验证必须使用目标宿主。
+兼容样本与范围以 `scripts/checks/fixtures/dsh-host-manifest.json` 和 `packages/helmd/package.json` 为准：31 个宿主样本、11 份 standard、12 份 UI token 契约，包含 `0.3.0-rc.3/.4/.5` 与精确版本 `0.4.0-alpha.1`、`0.4.0-rc.2`；未准入后续预发布版本。新版宿主 Node 要求 `^24.22.3 || >=26.13.1`。跨代 preset 自愈写入新快照后需要重启宿主。编译期 cohort 仍固定为 `0.2.1-rc.2`，运行验证必须使用目标宿主。
 
 ```bash
 corepack enable
@@ -23,7 +23,7 @@ pnpm test:checks
 
 > `pnpm test:checks` 依赖 `packages/helmd/dist/*.js`。刚跑过 `repack.ps1` 时先 `pnpm build`。
 
-CI 的 `host-runtime` Windows 矩阵固定为 dsh `0.3.0-rc.4`、`0.3.0-rc.5` 与 `0.4.0-alpha.1`，执行真实隔离宿主安装、shell 与重启验收；该任务不发送模型请求。
+CI 的 `host-runtime` Windows 矩阵固定为 dsh `0.3.0-rc.4`、`0.3.0-rc.5`、`0.4.0-alpha.1` 与 `0.4.0-rc.2`，执行真实隔离宿主安装、shell 与重启验收；该任务不发送模型请求。
 
 CI 在检查集后执行 `node scripts/check-sealed.mjs`：在临时副本生成封印包，对照运行时模块、脚本与参考正文，并校验 12 文件 tarball；不改工作区的 `dist/`。
 

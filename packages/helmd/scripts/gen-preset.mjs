@@ -99,13 +99,15 @@ const TAILS = [
 ]
 
 // ── desktop (Electron) host support ─────────────────────────────────────────
-// The desktop product bundles the whole dsh tree INSIDE its archive at
-// resources/app.asar/dsh/… (electron-builder `files: [{ from: dsh, to: 'dsh' }]`;
-// asarUnpack only lifts native modules out), so none of the node_modules probes
-// below can see it. productName is 'DeepSeek Harness'.
+// Desktop products bundle the whole dsh tree INSIDE their archive, so none of
+// the node_modules probes below can see it. Older builds nest it at
+// resources/app.asar/dsh/node_modules/…; DSH NEXT (dsh 0.4) puts it at the
+// archive root node_modules/…. productNames: 'DeepSeek Harness' / 'DSH NEXT'.
 const DESKTOP_ASAR_ENTRIES = [
   'dsh/node_modules/@deepseek-ai/dsh-web-app/presets/standard.patch.yml',
   'dsh/node_modules/@deepseek-ai/dsh-agent-presets/presets/standard/agent.cordis.yml',
+  'node_modules/@deepseek-ai/dsh-web-app/presets/standard.patch.yml',
+  'node_modules/@deepseek-ai/dsh-agent-presets/presets/standard/agent.cordis.yml',
 ]
 
 /**
@@ -148,7 +150,7 @@ export function readAsarEntry(archive, entry) {
  * Candidate desktop archives: the archive of the RUNNING packaged binary (the
  * desktop host runs inside `resources/app.asar` on the same executable, so
  * `process.execPath` and Electron's `process.resourcesPath` pin it for any
- * install root), the standard install roots for productName 'DeepSeek Harness',
+ * install root), the standard install roots for productName 'DeepSeek Harness' / 'DSH NEXT',
  * plus <PATH entry>/../../../resources/app.asar because the installed bundled
  * CLI lives at <app>/resources/runtime/cli/bin.
  * DSH_DESKTOP_APP_ASAR pins one archive explicitly.
@@ -165,10 +167,11 @@ function desktopAsarCandidates() {
   if (exeDir !== '' && exeDir !== '.') push(join(exeDir, 'resources', 'app.asar'))
   const resourcesPath = process.resourcesPath
   if (typeof resourcesPath === 'string' && resourcesPath !== '') push(join(resourcesPath, 'app.asar'))
-  const app = process.platform === 'win32' ? 'DeepSeek Harness' : 'DeepSeek Harness'
-  if (process.env.LOCALAPPDATA) push(join(process.env.LOCALAPPDATA, 'Programs', app, 'resources', 'app.asar'))
-  if (process.env.PROGRAMFILES) push(join(process.env.PROGRAMFILES, app, 'resources', 'app.asar'))
-  if (process.env['PROGRAMFILES(X86)']) push(join(process.env['PROGRAMFILES(X86)'], app, 'resources', 'app.asar'))
+  for (const app of ['DeepSeek Harness', 'DSH NEXT']) {
+    if (process.env.LOCALAPPDATA) push(join(process.env.LOCALAPPDATA, 'Programs', app, 'resources', 'app.asar'))
+    if (process.env.PROGRAMFILES) push(join(process.env.PROGRAMFILES, app, 'resources', 'app.asar'))
+    if (process.env['PROGRAMFILES(X86)']) push(join(process.env['PROGRAMFILES(X86)'], app, 'resources', 'app.asar'))
+  }
   push('/Applications/DeepSeek Harness.app/Contents/Resources/app.asar')
   if (process.env.HOME) push(join(process.env.HOME, 'Applications', 'DeepSeek Harness.app', 'Contents', 'Resources', 'app.asar'))
   push('/opt/DeepSeek Harness/resources/app.asar')
