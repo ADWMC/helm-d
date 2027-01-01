@@ -75,6 +75,10 @@ try {
       assert.doesNotMatch(text, /agent-team/, 'team rows must not be present after the team removal')
     })
 
+    await report.check(`helmd preset stays offered even when host standard is marked legacy (${std.hosts[0]}…)`, () => {
+      assert.doesNotMatch(text, /^\s+availability:\s*legacy\s*$/m, "host availability: legacy must not hide the helmd preset from the picker")
+    })
+
     await report.check(`skill-filesystem dirs resolve from the host entry (${std.hosts[0]}…)`, () => {
       // A host standard that resolves its own bundled skills via createRequire(baseUrl)
       // cannot keep that base once the preset is copied into a profile; the generated

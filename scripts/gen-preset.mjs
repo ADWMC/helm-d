@@ -363,6 +363,10 @@ function rewriteEntryHeader(header, meta) {
     } else if (/^\s*config:\s*$/.test(line)) {
       inConfig = true
       out.push(line)
+    } else if (inConfig && /^\s+availability:\s*\S+/.test(line)) {
+      // Host standards may carry availability: legacy (dsh 0.4.1), which hides
+      // non-default presets from the picker unless legacyEnabled; helmd must stay offered.
+      continue
     } else if (inConfig && (m = line.match(/^(\s*)id: \S+$/))) {
       out.push(`${m[1]}id: helmd`)
       if (meta.description) {

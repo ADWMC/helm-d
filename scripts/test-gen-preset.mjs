@@ -93,6 +93,19 @@ try {
   assert.doesNotMatch(renamed, /agent-team/, 'no team row may appear on a renamed host')
   assert.doesNotMatch(renamed, /dsh-experimental-/, 'no pre-rename specifier may survive')
 
+  // dsh 0.4.1 marks its built-in standard availability: legacy (hidden from the
+  // picker unless legacyEnabled). helmd is a separate user preset and must stay offered.
+  const legacyAvailHost = join(root, "standard", "legacy-avail.patch.yml");
+  writeFileSync(legacyAvailHost, readFileSync(hostFixture, "utf8").replace(/^(\s+)id: standard$/m, "$1id: standard\n$1availability: legacy"));
+  const legacyAvailOut = join(root, "legacy-avail-out");
+  execFileSync(process.execPath, ["scripts/gen-preset.mjs", "--out", legacyAvailOut], {
+    cwd: join(import.meta.dirname, ".."),
+    env: { ...env, DSH_HOST_STANDARD_YML: legacyAvailHost },
+    encoding: "utf8",
+  });
+  const legacyAvailGenerated = readFileSync(join(legacyAvailOut, "preset.generated.patch.yml"), "utf8");
+  assert.doesNotMatch(legacyAvailGenerated, /^\s+availability:/m, "helmd must not inherit host preset availability");
+
   const firstMtime = statSync(outputPath).mtimeMs
   await new Promise((resolve) => setTimeout(resolve, 1100))
   const second = run()

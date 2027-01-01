@@ -1,5 +1,5 @@
 // Subject: the plugin's peer ranges must admit every published dsh host in the
-// supported hosts through 0.3.0-rc.5 and exact 0.4.0-alpha.1 — under BOTH semver semantics,
+// supported hosts through 0.4.0-rc.2 plus exact 0.4.0-alpha.1/.2/.3 and 0.4.1-alpha.1 — under BOTH semver semantics,
 // because the host's compatibility verdict (dsh-app-boot's
 // evaluatePluginCompatibility) could not be read locally: node-semver's default
 // refuses a prerelease unless a comparator shares its [major,minor,patch]
@@ -19,6 +19,15 @@ import { createReporter } from './reporter.mjs'
 const report = createReporter('peer-range')
 const manifest = JSON.parse(readFileSync(join(import.meta.dirname, 'fixtures', 'dsh-host-manifest.json'), 'utf8'))
 const pkg = JSON.parse(readFileSync(join(repoRoot, 'packages', 'helmd', 'package.json'), 'utf8'))
+
+await report.check('manifest interval admits exactly the committed host versions under includePrerelease', () => {
+  const hosts = new Set(manifest.hosts.map((host) => host.version))
+  assert.equal(hosts.size, manifest.hosts.length, 'manifest hosts must be unique')
+  for (const host of hosts) assert.ok(semver.satisfies(host, manifest.interval, { includePrerelease: true }), host)
+  for (const version of ['0.4.0-alpha.4', '0.4.0-rc.3', '0.4.0', '0.4.1-alpha.2', '0.4.1', '0.5.0-alpha.1']) {
+    assert.ok(!hosts.has(version) && !semver.satisfies(version, manifest.interval, { includePrerelease: true }), version)
+  }
+})
 
 const SEMANTICS = [
   ['plain node-semver', false],
@@ -60,7 +69,7 @@ await report.check('cordis / schemastery peers admit every version a host tree c
 
 await report.check('versions beyond the interval stay excluded under both semantics', () => {
   const range = pkg.peerDependencies['@deepseek-ai/dsh-settings']
-  for (const version of ['0.2.4-alpha.1', '0.2.4', '0.3.1-alpha.1', '0.3.1', '0.4.0-alpha.2', '0.4.0', '0.5.0-alpha.1']) {
+  for (const version of ['0.2.4-alpha.1', '0.2.4', '0.3.1-alpha.1', '0.3.1', '0.4.0-alpha.4', '0.4.0-rc.3', '0.4.0', '0.4.1-alpha.2', '0.4.1', '0.5.0-alpha.1']) {
     for (const [label, loose] of SEMANTICS) {
       assert.equal(semver.satisfies(version, range, { includePrerelease: loose }), false,
         `${version} must not be admitted under ${label}: ${range}`)
@@ -69,11 +78,12 @@ await report.check('versions beyond the interval stay excluded under both semant
 })
 
 await report.check('newer host standards are sourced from published bytes and have distinct fingerprints', () => {
-  const newer = manifest.hosts.filter((host) => host.version.startsWith('0.2.3-alpha.') || host.version.startsWith('0.3.0-') || host.version === '0.4.0-alpha.1')
+  const newer = manifest.hosts.filter((host) => host.version.startsWith('0.2.3-alpha.') || host.version.startsWith('0.3.0-') || host.version.startsWith('0.4.0-') || host.version.startsWith('0.4.1-'))
   assert.deepEqual(newer.map((host) => host.version), [
     '0.2.3-alpha.1', '0.2.3-alpha.2', '0.2.3-alpha.3', '0.2.3-alpha.4',
     '0.3.0-alpha.1', '0.3.0-rc.1', '0.3.0-rc.2',
-    '0.3.0-rc.3', '0.3.0-rc.4', '0.3.0-rc.5', '0.4.0-alpha.1',
+    '0.3.0-rc.3', '0.3.0-rc.4', '0.3.0-rc.5',
+    '0.4.0-alpha.1', '0.4.0-alpha.2', '0.4.0-alpha.3', '0.4.0-rc.1', '0.4.0-rc.2', '0.4.1-alpha.1',
   ])
   for (const host of newer) {
     const text = readFileSync(join(import.meta.dirname, 'fixtures', host.standard.fixture), 'utf8')
