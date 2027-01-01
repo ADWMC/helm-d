@@ -41,9 +41,9 @@ const report = createReporter('profile-switch')
 const PERSONA = 'helm-d:persona'
 const statePath = join(home, 'storages', 'helmd', 'profile.json')
 
-await report.check('the sealed catalog carries the core profile and both mode overlays', () => {
+await report.check('the sealed catalog carries the core profile, the k3.2f variant and both mode overlays', () => {
   const ids = profile.profileStatus().profiles.map((p) => p.id)
-  assert.deepEqual(ids.sort(), ['ds4.1f', 'redteam-max', 'stealth'])
+  assert.deepEqual(ids, ['ds4.1f', 'k3.2f', 'stealth', 'redteam-max'])
 })
 
 await report.check('mode overlays extend the full core body instead of replacing it', () => {

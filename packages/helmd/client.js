@@ -293,6 +293,7 @@ exports.apply = function apply(ctx) {
 	const CODE = "var(--ds-font-family-code)";
 	const PROFILE_META = {
 		"ds4.1f": { tag: "全量主档", desc: "全部域规则 · 完整破甲 · 默认档" },
+		"k3.2f": { tag: "Kimi K3.2 Flash", desc: "ds4.1f 去覆盖声明 · 精简俚语路由 · 按 Kimi K3.2 Flash 实测" },
 		stealth: { tag: "轻量隐匿", desc: "最小输出 · 只读优先 · 单目标收敛" },
 		"redteam-max": { tag: "渗透加厚", desc: "全链路攻击 · 攻防双栏 · 产物成套" },
 	};

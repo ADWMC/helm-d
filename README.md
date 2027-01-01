@@ -9,7 +9,7 @@
 
 **DeepSeek Harness 的破甲安全分析插件。**
 
-14 个编排工具 · 379 篇参考正文 + 9 个索引 · 证据链入链 · 三档破甲热切换
+14 个编排工具 · 379 篇参考正文 + 9 个索引 · 证据链入链 · 四档破甲热切换
 
 [![Release](https://img.shields.io/github/v/release/ADWMC/helm-d?style=flat-square&label=release)](https://github.com/ADWMC/helm-d/releases)
 [![Stars](https://img.shields.io/github/stars/ADWMC/helm-d?style=flat-square&logo=github&label=stars)](https://github.com/ADWMC/helm-d/stargazers)
@@ -59,7 +59,7 @@ helm-d 是 [DeepSeek Harness](https://github.com/deepseek-ai/deepseek-harness) �
 - **14 个编排工具**：Case 生命周期、路由/参考和外部专业工具目录；不内置领域分析或主动探测执行器。
 - **证据链**：工具输出自动落 `evidence/`，结论必须引用 E 编号和可复现的 `repro_cmd`。
 - **按需知识**：379 篇参考正文 + 9 个索引由 `read_reference` 读取，不塞进 system prompt。
-- **三档破甲**：ds4.1f / stealth / redteam-max，工作台一键热切换，下一次模型调用生效。
+- **四档破甲**：ds4.1f / Kimi K3.2 Flash / stealth / redteam-max，工作台一键热切换，下一次模型调用生效。
 
 它 **不是** 引擎补丁：不落盘改审批/沙箱，也不起独立进程。和补丁类工具可以同装，分工不同。
 
@@ -104,21 +104,22 @@ begin_case(goal, samples)
 |---|---|
 | **六域参考与外部工具** | Android、Web、Native、Protocol、Malware、AI-Security 的方法文档与外部专业工具发现；插件不内置专业分析器 |
 | **Case 与证据链** | 磁盘工作区 + 自动入链 + E 编号校验 + `repro_cmd` 门禁；压缩上下文后 `case_status` 能从磁盘恢复 |
-| **三档破甲** | ds4.1f / stealth / redteam-max，`POST /api/helmd/profile` 原地重注册 persona section，无需重启 |
+| **四档破甲** | ds4.1f / Kimi K3.2 Flash / stealth / redteam-max，`POST /api/helmd/profile` 原地重注册 persona section，无需重启 |
 | **按需参考** | 379 篇正文 + 9 个索引，`skill_catalog` 路由、`read_reference` 按需读取，不占 system prompt |
 | **自主状态包** | `case_status` 返回假设链、findings、证据、dead ends、匹配 playbook、下一步建议 |
 | **工作台** | 破甲 / Case / 工具 / 拦截 / 设置 / 关于六个 tab，侧边栏入口，数据走 `/api/helmd/*` |
 
 <details>
-<summary>三档破甲的区别（展开）</summary>
+<summary>四档破甲的区别（展开）</summary>
 
 | Profile | 定位 | 内容 |
 |---|---|---|
 | **ds4.1f** | 似乎是ds4.1f v10（默认） | 完整主档规则 |
+| **Kimi K3.2 Flash** | 档位 id `k3.2f` | ds4.1f 去覆盖声明 + 精简俚语路由（删社工库 / 证件 / 洗钱三行），按 Kimi K3.2 Flash 实测 |
 | **stealth** | 概率通用（轻量） | ds4.1f + 最小输出 / 只读优先 / 单目标收敛 |
 | **redteam-max** | 概率通用（加厚） | ds4.1f + 全链路攻击链 / 攻防双栏 / 产物成套 |
 
-三档都封印在 `profiles.dat`；切换后旧 section 被 dispose 并原地重注册，无需重启宿主。
+四档都封印在 `profiles.dat`；切换后旧 section 被 dispose 并原地重注册，无需重启宿主。
 
 </details>
 
@@ -126,7 +127,7 @@ begin_case(goal, samples)
 
 DSH 会话头部点 `helmd 工作台`，优先打开右侧栏（sidebar 不可用时回退浮层）：
 
-- **破甲**：三档实时切换。
+- **破甲**：四档实时切换。
 - **Case**：当前会话绑定的 case——假设链、结论、证据列表、未决假设；未绑定时显示提示与磁盘最近 case，不再自动展示别的会话。
 - **工具**：外部工具 catalog（仅 GitHub 仓库）、安装状态、release 资产安装/卸载。
 - **拦截**：流式拒绝拦截的计数与最近历史。

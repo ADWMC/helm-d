@@ -20,9 +20,18 @@ const outPath = join(pkg, 'presets', 'profiles.dat')
 
 const { seal } = await import(pathToFileURL(join(pkg, 'dist', 'crypt.js')).href)
 
-const NAMES = { 'ds4.1f': '似乎是ds4.1f v10', stealth: '概率通用（轻量）', 'redteam-max': '概率通用（加厚）' }
+const NAMES = { 'ds4.1f': '似乎是ds4.1f v10', 'k3.2f': 'Kimi K3.2 Flash', stealth: '概率通用（轻量）', 'redteam-max': '概率通用（加厚）' }
 
-const files = readdirSync(profilesDir).filter((f) => f.endsWith('.md'))
+// Display order follows NAMES (ds4.1f first, Kimi K3.2 Flash second, then the
+// overlays); readdirSync order is filesystem-dependent and must not leak into the catalog.
+const ORDER = Object.keys(NAMES)
+const rank = (id) => {
+  const at = ORDER.indexOf(id)
+  return at < 0 ? ORDER.length : at
+}
+const files = readdirSync(profilesDir)
+  .filter((f) => f.endsWith('.md'))
+  .sort((a, b) => rank(a.replace(/\.md$/, '')) - rank(b.replace(/\.md$/, '')) || a.localeCompare(b))
 if (files.length === 0) throw new Error(`no profiles found in ${profilesDir}`)
 
 /** Optional `--- extends: <id> ---` header: a mode overlay is appended to the

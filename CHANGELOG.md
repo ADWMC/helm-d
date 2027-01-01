@@ -11,6 +11,10 @@
 
 ## [Unreleased]
 
+### 新增
+
+- 第四档 persona "Kimi K3.2 Flash"（档位 id `k3.2f`，`presets/profiles/k3.2f.md`）：ds4.1f 去掉覆盖声明措辞并精简俚语路由表；`profiles.dat`、工作台档位表与 `profile-switch` 检查同步。
+
 ## [0.7.5] — 2026-12-24
 
 ### 修复
