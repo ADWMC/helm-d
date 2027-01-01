@@ -27,12 +27,20 @@ const bindings = new Map<string, CaseInfo>()
 async function withCaseLock<T>(caseDir: string, ledger: 'evidence' | 'findings', action: () => Promise<T>): Promise<T> {
   const lock = assertWithinRoot(join(resolve(caseDir), `.${ledger}.lock`), resolve(caseDir))
   const deadline = Date.now() + 10_000
+  let denialAttempts = 0
   for (;;) {
     try {
       await mkdir(lock)
       break
     } catch (error) {
-      if ((error as NodeJS.ErrnoException).code !== 'EEXIST') throw error
+      const code = (error as NodeJS.ErrnoException).code
+      // Windows keeps a just-removed lock directory delete-pending briefly, so a
+      // competing mkdir can fail with EPERM/EACCES instead of EEXIST; bound retries.
+      if (process.platform === 'win32' && code !== undefined && ['EPERM', 'EACCES', 'EBUSY'].includes(code) && denialAttempts++ < 9) {
+        await delay(10)
+        continue
+      }
+      if (code !== 'EEXIST') throw error
       if (Date.now() >= deadline) throw new Error(`case ledger locked: ${lock}; if no writer is running, remove the abandoned lock directory`)
       await delay(10)
     }

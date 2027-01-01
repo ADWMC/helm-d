@@ -51,6 +51,28 @@ export async function checkCaseIntegrity(report, c, root) {
     assert.equal((await c.loadFindings(dir)).length, 2)
   })
 
+  if (process.platform === 'win32') await report.check('findings lock mkdir retries transient Windows delete-pending denial and bounds permanent failure', async () => {
+    const dir = (await fixture('mkdir-retry')).dir
+    const original = fsPromises.mkdir
+    let calls = 0
+    try {
+      fsPromises.mkdir = async (...args) => {
+        if (++calls <= 2) throw Object.assign(new Error('temporary delete-pending denial'), { code: 'EPERM' })
+        return original(...args)
+      }
+      syncBuiltinESMExports()
+      await c.recordFinding(dir, input('mkdir-retried finding'))
+      assert.equal(calls, 3)
+      calls = 0
+      fsPromises.mkdir = async () => { calls++; throw Object.assign(new Error('persistent mkdir denial'), { code: 'EPERM' }) }
+      syncBuiltinESMExports()
+      await assert.rejects(() => c.recordFinding(dir, input('denied finding')), /persistent mkdir denial/)
+      assert.equal(calls, 10)
+      assert.equal((await c.loadFindings(dir)).length, 1)
+      assert.equal(existsSync(join(dir, '.findings.lock')), false)
+    } finally { fsPromises.mkdir = original; syncBuiltinESMExports() }
+  })
+
   await report.check('different Chinese titles and targets remain separate while punctuation duplicates merge', async () => {
     const dir = (await fixture('unicode-dedup')).dir
     for (const title of ['登录接口缺少限流', '上传接口缺少类型校验']) await c.recordFinding(dir, input(title))
