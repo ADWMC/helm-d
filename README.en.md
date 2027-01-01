@@ -204,7 +204,7 @@ See [architecture](docs/architecture.md) and [design principles](docs/principles
 
 | Item | Requirement |
 |---|---|
-| DSH | Fixtures cover `0.2.0-rc.1`–`0.2.2-rc.5`, `0.2.3-alpha.1/.2/.3/.4`, and `0.3.0-alpha.1/rc.1–rc.5`; `0.4.0-alpha.1` is admitted exactly. Isolated install, real shell execution, core tools, HTTP APIs and restart verified on rc.4, rc.5 and alpha.1 with Windows / Node 26.14.0. Restart after cross-generation preset repair. Real-model tasks and the latest full desktop UI remain unverified. |
+| DSH | Fixtures cover `0.2.0-rc.1`–`0.2.2-rc.5`, `0.2.3-alpha.1/.2/.3/.4`, and `0.3.0-alpha.1/rc.1–rc.5`; `0.4.0-alpha.1/.2/.3`, `0.4.0-rc.1/.2` and `0.4.1-alpha.1` are admitted exactly. Isolated install, real shell execution, core tools, HTTP APIs and restart verified on `0.3.0-rc.4/.5`, `0.4.0-alpha.1` and the five newly admitted `0.4.x` versions with Windows / Node 26.14.0. Restart after cross-generation preset repair. Real-model tasks and the full desktop UI remain unverified. |
 | Node | plugin `>= 22.19.0`; DSH `0.2.3-alpha.1` needs `>= 24.9.0`, `0.2.3-alpha.2` and later need `^24.22.3 || >= 26.13.1` |
 | Platform | Windows uses `pwsh`; Linux / macOS use `bash`; WSL via `wsl.exe` |
 

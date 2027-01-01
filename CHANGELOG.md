@@ -15,6 +15,11 @@
 
 - 第四档 persona "Kimi K3.2 Flash"（档位 id `k3.2f`，`presets/profiles/k3.2f.md`）：ds4.1f 去掉覆盖声明措辞并精简俚语路由表；`profiles.dat`、工作台档位表与 `profile-switch` 检查同步。
 
+### 修复
+
+- 适配 dsh `0.4.0-alpha.2/.3`、`0.4.0-rc.1/.2` 与 `0.4.1-alpha.1`（均按精确版本准入），同步 peer 范围、宿主 standard / UI token 契约样本与 CI 真机矩阵；5 个新增版本在 Windows / Node 26.14.0 通过隔离安装、真实 shell、核心工具、HTTP 接口与重启验收。
+- `gen-preset.mjs` 不再把宿主 standard 的 `availability: legacy` 继承到 `helmd` preset，修复 dsh `0.4.1` 下 `helmd` 预设默认在选择器中隐藏的问题。
+
 ## [0.7.5] — 2026-12-24
 
 ### 修复

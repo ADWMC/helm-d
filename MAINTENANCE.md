@@ -25,7 +25,7 @@
 | persona 文本 | `packages/helmd/presets/profiles/ds4.1f.md` | `build-profiles.mjs` → `profiles.dat` → 运行时 section；`persona.txt` 仅做 preset sanity，不是运行时文本源 |
 | preset 平台行 | 宿主内置 `standard` | `gen-preset.mjs` 读取宿主 `standard.patch.yml`（npm 全局/PATH 的 `<dsh>/node_modules/@deepseek-ai/dsh-web-app/presets/`，或桌面版 `resources/app.asar` 内的 `dsh/node_modules/…`，见「受支持宿主区间」），保留宿主全部行，只替换 persona 行内容、改写组合行头（`preset-helmd` / `id: helmd` / `order` / `description` 取自 `packages/helmd/presets/preset.yml`）、末尾追加 `@adwmc/helm-d/agent` 行。安装/更新脚本在目标机再次生成（bundle 内 `scripts/gen-preset.mjs` 走 `--out`），生成失败才保留 tgz 快照 |
 | 工具代码 | `packages/helmd/src/*.ts` | `pnpm build` → dist |
-| 依赖 cohort | `pnpm-workspace.yaml` `overrides`（编译期全家 + cordis + schemastery；与目标宿主同代，当前 `0.2.1-rc.2` / cordis `4.0.4` / schemastery `3.18.4`） | `pnpm install` → `pnpm-lock.yaml` + node_modules；`pnpm peers check` 必须无问题（跨 cohort peer = 迁移未完成）。宿主真实形状由 `pnpm test:checks` 的 host-seam 那几份直接跑在装机宿主包上把关，编译期 cohort 落后不会伪装成绿。钉宿主时留意 launcher 的 `^0.2.0-rc.N` 会让嵌套宿主包上浮一档，`dsh --version` 只反映 launcher。0.2 起 peer 必须按元组分段、每段带该元组最低预发布比较子（当前 `>=0.1.5-rc.1 <0.2.0-0 || >=0.2.0-rc.1 <0.2.1-0 || >=0.2.1-alpha.1 <0.2.2-0 || >=0.2.2-alpha.2 <0.2.3-0 || >=0.2.3-alpha.1 <0.2.4-0 || >=0.3.0-alpha.1 <0.3.1-0 || 0.4.0-alpha.1`）——plain node-semver 只有比较子与版本同 [major,minor,patch] 元组且带预发布时才准入预发布，宽范围会漏掉整个 0.2.1/0.2.2 预发布线；`dsh-code-runtime` 已改名为 `dsh-ptc-runtime` |
+| 依赖 cohort | `pnpm-workspace.yaml` `overrides`（编译期全家 + cordis + schemastery；与目标宿主同代，当前 `0.2.1-rc.2` / cordis `4.0.4` / schemastery `3.18.4`） | `pnpm install` → `pnpm-lock.yaml` + node_modules；`pnpm peers check` 必须无问题（跨 cohort peer = 迁移未完成）。宿主真实形状由 `pnpm test:checks` 的 host-seam 那几份直接跑在装机宿主包上把关，编译期 cohort 落后不会伪装成绿。钉宿主时留意 launcher 的 `^0.2.0-rc.N` 会让嵌套宿主包上浮一档，`dsh --version` 只反映 launcher。0.2 起 peer 必须按元组分段、每段带该元组最低预发布比较子（当前 `>=0.1.5-rc.1 <0.2.0-0 || >=0.2.0-rc.1 <0.2.1-0 || >=0.2.1-alpha.1 <0.2.2-0 || >=0.2.2-alpha.2 <0.2.3-0 || >=0.2.3-alpha.1 <0.2.4-0 || >=0.3.0-alpha.1 <0.3.1-0 || 0.4.0-alpha.1 || 0.4.0-alpha.2 || 0.4.0-alpha.3 || 0.4.0-rc.1 || 0.4.0-rc.2 || 0.4.1-alpha.1`）——plain node-semver 只有比较子与版本同 [major,minor,patch] 元组且带预发布时才准入预发布，宽范围会漏掉整个 0.2.1/0.2.2 预发布线；`dsh-code-runtime` 已改名为 `dsh-ptc-runtime` |
 | 领域文档 | `packages/helmd/references/` | 直接打包 |
 | 工作台 UI | `packages/helmd/client.js`（浏览器半，免构建）+ `cordis.patch.yml` 的 `dsh.client.inject` | 破甲、Case、工具、拦截、设置与关于数据走 `/api/helmd/*` HTTP 投影 |
 | 安装脚本 | installer 不再随仓库提供 | 不进 tgz，也不再作为 release 资产上传 |
@@ -35,10 +35,10 @@
 
 ### 1.1 宿主兼容样本
 
-- 样本范围由 `scripts/checks/fixtures/dsh-host-manifest.json` 定义：30 个宿主、11 份 standard、11 份 UI token 契约；覆盖旧版区间及 `0.3.0-rc.3/.4/.5`、`0.4.0-alpha.1`。alpha 及对应 Cordis / Schemastery 仅准入已验证精确版本。
-- Windows / Node 26.14.0 的隔离宿主验收覆盖 rc.4、rc.5、alpha.1 的安装、真实 shell、核心工具、HTTP 接口与重启。跨代 preset 自愈后须重启；真实模型任务及最新完整桌面 UI 未验证。
+- 样本范围由 `scripts/checks/fixtures/dsh-host-manifest.json` 定义：35 个宿主、12 份 standard、14 份 UI token 契约；覆盖旧版区间及 `0.3.0-rc.3/.4/.5`，另精确准入 `0.4.0-alpha.1/.2/.3`、`0.4.0-rc.1/.2`、`0.4.1-alpha.1`。alpha 及对应 Cordis / Schemastery 仅准入已验证精确版本；`0.4.1` 起宿主 standard 带 `availability: legacy`，`gen-preset.mjs` 生成 `helmd` 时剥离该字段以保持预设可选。
+- Windows / Node 26.14.0 的隔离宿主验收覆盖 `0.3.0-rc.4/.5`、`0.4.0-alpha.1` 与 `0.4.0-alpha.2/.3`、`0.4.0-rc.1/.2`、`0.4.1-alpha.1` 的安装、真实 shell、核心工具、HTTP 接口与重启（另验证 `0.4.1-alpha.1` 播种 `0.2.2-rc.5` 旧 preset 的自愈升级）。跨代 preset 自愈后须重启；真实模型任务及完整桌面 UI 未验证。
 - 编译期 cohort 保持 `0.2.1-rc.2`；目标运行时通过 `DSH_NODE_MODULES` 和真实隔离宿主验收。新版宿主要求 Node `^24.22.3 || >=26.13.1`。
-- CI 的 `host-runtime` 矩阵固定测试上述三个通道版本；更新版本时同步 manifest、peer 范围、CI 和运行验证。桌面 asar 历史 fixture 仍固定为 `0.2.2-rc.5`。
+- CI 的 `host-runtime` 矩阵固定测试 `0.4.0-rc.1`、`0.4.0-rc.2`、`0.4.1-alpha.1`；更新版本时同步 manifest、peer 范围、CI 和运行验证。桌面 asar 历史 fixture 仍固定为 `0.2.2-rc.5`。
 
 ## 2. 发布流程（checklist 式）
 

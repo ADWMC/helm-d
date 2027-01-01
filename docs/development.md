@@ -11,7 +11,7 @@
 | pnpm | `11.7.0`（`package.json#packageManager`） |
 | 宿主 | dsh 已安装才能跑全部 `test:checks` |
 
-兼容样本与范围以 `scripts/checks/fixtures/dsh-host-manifest.json` 和 `packages/helmd/package.json` 为准：30 个宿主样本、11 份 standard、11 份 UI token 契约，包含 `0.3.0-rc.3/.4/.5` 与精确版本 `0.4.0-alpha.1`；未准入后续 alpha。新版宿主 Node 要求 `^24.22.3 || >=26.13.1`。跨代 preset 自愈写入新快照后需要重启宿主。编译期 cohort 仍固定为 `0.2.1-rc.2`，运行验证必须使用目标宿主。
+兼容样本与范围以 `scripts/checks/fixtures/dsh-host-manifest.json` 和 `packages/helmd/package.json` 为准：35 个宿主样本、12 份 standard、14 份 UI token 契约，包含 `0.3.0-rc.3/.4/.5` 与精确版本 `0.4.0-alpha.1/.2/.3`、`0.4.0-rc.1/.2`、`0.4.1-alpha.1`；其余后续 alpha 未准入。新版宿主 Node 要求 `^24.22.3 || >=26.13.1`。跨代 preset 自愈写入新快照后需要重启宿主。编译期 cohort 仍固定为 `0.2.1-rc.2`，运行验证必须使用目标宿主。
 
 ```bash
 corepack enable
@@ -23,7 +23,7 @@ pnpm test:checks
 
 > `pnpm test:checks` 依赖 `packages/helmd/dist/*.js`。刚跑过 `repack.ps1` 时先 `pnpm build`。
 
-CI 的 `host-runtime` Windows 矩阵固定为 dsh `0.3.0-rc.4`、`0.3.0-rc.5` 与 `0.4.0-alpha.1`，执行真实隔离宿主安装、shell 与重启验收；该任务不发送模型请求。
+CI 的 `host-runtime` Windows 矩阵固定为 dsh `0.4.0-rc.1`、`0.4.0-rc.2` 与 `0.4.1-alpha.1`，执行真实隔离宿主安装、shell 与重启验收；该任务不发送模型请求。
 
 CI 在检查集后执行 `node scripts/check-sealed.mjs`：在临时副本生成封印包，对照运行时模块、脚本与参考正文，并校验 12 文件 tarball；不改工作区的 `dist/`。
 
@@ -70,6 +70,7 @@ node scripts/verify-machine.mjs --host output/dsh-rc5 --artifact dist-tgz/helmd.
 - 首轮输入从已消费 inbox 消息或旧版 `user/message` 提取，排除 runtime-context 与取消输入；不能以日志末尾事件名判断用户是否发起任务。
 - `node scripts/checks/host-prompt-contract.check.mjs` 在已安装新版宿主上验证真实组装、字面插值、接纳更新、会话追加与工具选择；无宿主或不具备新版 API 时明确 SKIP。检查集共 44 项，不能把 SKIP 当作宿主验证通过。
 - 工作台 `/api/helmd/tools` 读活跃工具清单：旧宿主用 `ctx.tools.schemas()`，`0.2.3-alpha.3` 起改为 `ctx.tools.getAll()`。
+- `dsh 0.4.1` 起内置 `standard.patch.yml` 带 `availability: legacy`（宿主默认不开启 Legacy 开关时该预设不在选择器提供）；`gen-preset.mjs` 改写组合行头时剥离 `availability` 字段，使生成的 `helmd` 保持可选。
 - 桌面版 Electron 把 `resources/app.asar` 暴露成虚拟目录，直接读取归档字节在 Electron 内会 ENOENT（Node 可读）；`readAsarEntry()` 先读 `join(archive, entry)` 虚拟路径，失败再回退原始字节解析（`health.ts` / `gen-preset.mjs` 同步）。
 - helm-d 的 preset 在 profile `node_modules` 内，不能沿用宿主 standard 以 `dsh-web-app` 为 `baseUrl` 的 `createRequire(baseUrl)`；`gen-preset.mjs` 生成时改写为 `createRequire(realpath(process.argv[1]) 或 process.argv[1])`（桌面宿主入口 / CLI `bin.js` 均可解析 `@deepseek-ai/dsh-agent-preset`；pnpm `.bin` 符号链接需先 realpath）。
 - v0.7.1 发布验证：隔离 `DSH_HOME` 中通过 `dsh plugin --profile web add <本地 tgz>` 安装，`dsh web --no-open --port 19371` 冷启动；临时诊断插件挂载 helmd 会话并实际执行 `route_task` / `read_reference`，检查首轮 4 工具与动态 assembly；携带该隔离实例自己的浏览器凭据访问 `/api/helmd/health`，结果 HTTP 200 / OK。不复用或输出操作者凭据，不触发模型请求。

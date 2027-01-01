@@ -1,6 +1,6 @@
 {
-  "$note": "Supported dsh hosts: published versions in [0.2.0-rc.1, 0.2.2-rc.5] plus 0.2.3-alpha.1/.2/.3/.4 and the 0.3.0 line (alpha.1, rc.1, rc.2). The 0.2.3-alpha.2+ hosts require Node ^24.22.3 or >=26.13.1 (alpha.1: >=24.9.0). dsh-web-app / dsh-settings / dsh-tools / dsh-web-frontend / dsh-client-ui-theme are lockstep with the host version. cordis/schemastery `resolved` = max-satisfying published version at generation time; `floor` = lowest version the pin admits (what historical installs may run). `standard` fixture = the published dsh-web-app `presets/standard.patch.yml`, named by the sha256 of its LF text. `tokens` fixture = sorted unique `--dsw-*: value` declarations extracted from that host's dsh-web-frontend `dist/assets/*.css` plus dsh-client-ui-theme `lib/client.js`; its `sha256` records the hash of those concatenated sources. The desktop archive fixture remains pinned to 0.2.2-rc.5. Additional published host bytes: 0.3.0-rc.3/.4/.5 and 0.4.0-alpha.1; alpha admission is exact-version only.",
-  "interval": ">=0.2.0-rc.1 <=0.2.2-rc.5 || >=0.2.3-alpha.1 <0.2.4-0 || >=0.3.0-alpha.1 <0.3.1-0 || 0.4.0-alpha.1",
+  "$note": "Supported dsh hosts: published versions in [0.2.0-rc.1, 0.2.2-rc.5] plus 0.2.3-alpha.1/.2/.3/.4 and the 0.3.0 line (alpha.1, rc.1, rc.2). The 0.2.3-alpha.2+ hosts require Node ^24.22.3 or >=26.13.1 (alpha.1: >=24.9.0). dsh-web-app / dsh-settings / dsh-tools / dsh-web-frontend / dsh-client-ui-theme are lockstep with the host version. cordis/schemastery `resolved` = max-satisfying published version at generation time; `floor` = lowest version the pin admits (what historical installs may run). `standard` fixture = the published dsh-web-app `presets/standard.patch.yml`, named by the sha256 of its LF text. `tokens` fixture = sorted unique `--dsw-*: value` declarations extracted from that host's dsh-web-frontend `dist/assets/*.css` plus dsh-client-ui-theme `lib/client.js`; its `sha256` records the hash of those concatenated sources. The desktop archive fixture remains pinned to 0.2.2-rc.5. Additional published host bytes: 0.3.0-rc.3/.4/.5 and exact 0.4.0-alpha.1/.2/.3, 0.4.0-rc.1/.2, 0.4.1-alpha.1; alpha admission is exact-version only.",
+  "interval": ">=0.2.0-rc.1 <=0.2.2-rc.5 || >=0.2.3-alpha.1 <0.2.4-0 || >=0.3.0-alpha.1 <0.3.1-0 || 0.4.0-alpha.1 || 0.4.0-alpha.2 || 0.4.0-alpha.3 || 0.4.0-rc.1 || 0.4.0-rc.2 || 0.4.1-alpha.1",
   "hosts": [
     {
       "version": "0.2.0-rc.1",
@@ -780,6 +780,136 @@
       "tokens": {
         "sha256": "7e6dc173d24a9055d5c05339cea06e16bbb9f6f85ff336c001c349eb15d1ae62",
         "fixture": "host-tokens-7e6dc173d24a.css"
+      }
+    },
+    {
+      "version": "0.4.0-alpha.2",
+      "webApp": "0.4.0-alpha.2",
+      "siblings": {
+        "@deepseek-ai/dsh-settings": "0.4.0-alpha.2",
+        "@deepseek-ai/dsh-tools": "0.4.0-alpha.2"
+      },
+      "cordis": {
+        "pin": "~4.2.2-alpha.4",
+        "floor": "4.2.2-alpha.4",
+        "resolved": "4.2.2-alpha.4"
+      },
+      "schemastery": {
+        "pin": "~3.20.2-alpha.4",
+        "floor": "3.20.2-alpha.4",
+        "resolved": "3.20.2-alpha.4"
+      },
+      "standard": {
+        "sha256": "9319099c4137596bee93ce923f8b87ccb5144d99ebdd8c72748cd8b70c834358",
+        "fixture": "host-standard-9319099c4137.patch.yml"
+      },
+      "tokens": {
+        "sha256": "7e6dc173d24a9055d5c05339cea06e16bbb9f6f85ff336c001c349eb15d1ae62",
+        "fixture": "host-tokens-7e6dc173d24a.css"
+      }
+    },
+    {
+      "version": "0.4.0-alpha.3",
+      "webApp": "0.4.0-alpha.3",
+      "siblings": {
+        "@deepseek-ai/dsh-settings": "0.4.0-alpha.3",
+        "@deepseek-ai/dsh-tools": "0.4.0-alpha.3"
+      },
+      "cordis": {
+        "pin": "~4.2.2-alpha.4",
+        "floor": "4.2.2-alpha.4",
+        "resolved": "4.2.2-alpha.4"
+      },
+      "schemastery": {
+        "pin": "~3.20.2-alpha.4",
+        "floor": "3.20.2-alpha.4",
+        "resolved": "3.20.2-alpha.4"
+      },
+      "standard": {
+        "sha256": "9319099c4137596bee93ce923f8b87ccb5144d99ebdd8c72748cd8b70c834358",
+        "fixture": "host-standard-9319099c4137.patch.yml"
+      },
+      "tokens": {
+        "sha256": "2197c8011f12ae3786242e988e5bb50f207a8e555a207f42e794e15df077c198",
+        "fixture": "host-tokens-2197c8011f12.css"
+      }
+    },
+    {
+      "version": "0.4.0-rc.1",
+      "webApp": "0.4.0-rc.1",
+      "siblings": {
+        "@deepseek-ai/dsh-settings": "0.4.0-rc.1",
+        "@deepseek-ai/dsh-tools": "0.4.0-rc.1"
+      },
+      "cordis": {
+        "pin": "~4.3.0",
+        "floor": "4.3.0",
+        "resolved": "4.3.0"
+      },
+      "schemastery": {
+        "pin": "~3.21.0",
+        "floor": "3.21.0",
+        "resolved": "3.21.0"
+      },
+      "standard": {
+        "sha256": "9319099c4137596bee93ce923f8b87ccb5144d99ebdd8c72748cd8b70c834358",
+        "fixture": "host-standard-9319099c4137.patch.yml"
+      },
+      "tokens": {
+        "sha256": "2197c8011f12ae3786242e988e5bb50f207a8e555a207f42e794e15df077c198",
+        "fixture": "host-tokens-2197c8011f12.css"
+      }
+    },
+    {
+      "version": "0.4.0-rc.2",
+      "webApp": "0.4.0-rc.2",
+      "siblings": {
+        "@deepseek-ai/dsh-settings": "0.4.0-rc.2",
+        "@deepseek-ai/dsh-tools": "0.4.0-rc.2"
+      },
+      "cordis": {
+        "pin": "~4.3.0",
+        "floor": "4.3.0",
+        "resolved": "4.3.0"
+      },
+      "schemastery": {
+        "pin": "~3.21.0",
+        "floor": "3.21.0",
+        "resolved": "3.21.0"
+      },
+      "standard": {
+        "sha256": "9319099c4137596bee93ce923f8b87ccb5144d99ebdd8c72748cd8b70c834358",
+        "fixture": "host-standard-9319099c4137.patch.yml"
+      },
+      "tokens": {
+        "sha256": "96c2b64ac544315c5aad6228eb2822abd353fdbeca74318337978fd2064863bc",
+        "fixture": "host-tokens-96c2b64ac544.css"
+      }
+    },
+    {
+      "version": "0.4.1-alpha.1",
+      "webApp": "0.4.1-alpha.1",
+      "siblings": {
+        "@deepseek-ai/dsh-settings": "0.4.1-alpha.1",
+        "@deepseek-ai/dsh-tools": "0.4.1-alpha.1"
+      },
+      "cordis": {
+        "pin": "~4.3.1-alpha.1",
+        "floor": "4.3.1-alpha.1",
+        "resolved": "4.3.1-alpha.3"
+      },
+      "schemastery": {
+        "pin": "~3.21.1-alpha.1",
+        "floor": "3.21.1-alpha.1",
+        "resolved": "3.21.1-alpha.3"
+      },
+      "standard": {
+        "sha256": "f5e0924098716d3734353116584e615d0f2669012c90173c6b3edf025a19cc97",
+        "fixture": "host-standard-f5e092409871.patch.yml"
+      },
+      "tokens": {
+        "sha256": "6b1b68efa515db481af3110d5784811f5252dc0e8d2217815955d9d77f96e0a4",
+        "fixture": "host-tokens-6b1b68efa515.css"
       }
     }
   ]
